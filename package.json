@@ -1,0 +1,9 @@
+{
+  "name": "chess",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser chess game",
+  "scripts": {
+    "test": "node tests/perft.test.js"
+  }
+}
