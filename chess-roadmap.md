@@ -26,11 +26,13 @@ Not yet verified: the move generator has not been tested against known results (
 - **No sound files.** The page can only load scripts and fonts from a short list of hosts, so sounds must be generated in the browser with the Web Audio API.
 - **The computer freezes the page while it thinks.** This is fine without clocks, but a running clock would stop ticking during a Hard move. The engine must move off the main thread first (or search in short slices).
 - **Settings need to persist.** Palette, volume and flip mode should survive a reload using `localStorage`, wrapped in try/catch because it can be unavailable.
-- **Everything stays in one file.** Fine for now. Organise the script into labelled sections (Rules, Engine, Clock, Audio, FX, UI, Settings) so it stays readable.
+- **Use a multi-file structure.** The project owner approved splitting the app into HTML, CSS, and JavaScript files for readability. Keep rules, worker/search, UI, and styling separate.
 
 ---
 
 ## Phase 0: Foundation (do first)
+
+Implementation is underway on the `roadmap-phase-0-foundation` branch. The project is being split into `index.html`, `css/`, and `js/`; the original `chess.html` is retained as a compatibility redirect.
 
 **Why:** every later feature depends on a trustworthy rules engine and a responsive page.
 
