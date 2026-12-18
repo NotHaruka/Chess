@@ -59,3 +59,18 @@ const searchMove = chess.searchBest(start,2);
 assert.ok(chess.legalMoves(start).some(m=>m.from===searchMove.from&&m.to===searchMove.to),"Search must return a legal move");
 
 console.log("Special-move regression checks passed: castling, en passant, promotion, stalemate, checkmate, and search.");
+
+
+for (const type of ["Q","R","B","N"]) {
+  const promoted = chess.makeMove(promotionState,promotions.find(m=>m.promo===type));
+  assert.equal(promoted.board[0],"w"+type,"Promotion should produce "+type);
+}
+
+const premoveCaptureState=chess.fromFEN("r3k3/8/8/8/8/8/P7/4K3 b - - 0 1");
+const capturePawn=chess.legalMoves(premoveCaptureState).find(m=>m.from===0&&m.to===48);
+assert.ok(capturePawn,"Opponent should be able to capture the premove piece");
+const afterPremoveCapture=chess.makeMove(premoveCaptureState,capturePawn);
+assert.equal(afterPremoveCapture.board[48],null);
+assert.equal(chess.legalMovesFrom(afterPremoveCapture,48).length,0,"A premove whose piece was captured must be rejected");
+
+console.log("Promotion-choice and captured-premove regression checks passed.");
