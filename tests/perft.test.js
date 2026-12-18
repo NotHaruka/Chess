@@ -139,7 +139,7 @@ console.log("Initial passive power movement regressions passed.");
 // Passive power-up regression coverage: capture protection, Long Bow, and king attacks.
 const powerCatalog=chess.POWER_CATALOG;
 assert.ok(powerCatalog && Object.values(powerCatalog).filter(power=>power.kind==="passive").length===15,"The catalog exposes all 15 passive powers");
-assert.equal(Object.keys(powerCatalog).length,30,"The catalog exposes passive, modifier, and first active powers");
+assert.equal(Object.keys(powerCatalog).length,31,"The catalog exposes passive, modifier, and first active powers");
 const phalanx=chess.fromFEN("7k/8/8/2p5/3PP3/8/8/4K3 b - - 0 1");
 phalanx.powers[35]="phalanx";
 assert.ok(!chess.legalMovesFrom(phalanx,26).some(m=>m.to===35),"Phalanx is protected by an adjacent friendly pawn");
@@ -359,3 +359,24 @@ assert.equal(afterPhoenix.board[32],"wR","The capturing piece still completes it
 assert.deepEqual(afterPhoenix.capturedPieces.w,[],"A returning Phoenix is not added to captured material");
 
 console.log("Capture-triggered regressions passed: Booby Trap, Retaliate, and Phoenix.");
+
+
+// Momentum is one compound turn: capture first, then a non-capturing continuation.
+const momentumState=chess.fromFEN("4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1");
+momentumState.powers[42]="momentum";
+const momentumCapture=chess.legalMovesFrom(momentumState,42).find(m=>m.to===27);
+assert.ok(momentumCapture,"Momentum knight can make its initial capture");
+const afterMomentumCapture=chess.makeMove(momentumState,momentumCapture);
+assert.equal(afterMomentumCapture.turn,"w","Momentum keeps the same player to move");
+assert.deepEqual(afterMomentumCapture.momentumPending,{from:27,color:"w"},"Momentum records the knight that must continue");
+assert.equal(afterMomentumCapture.powerUsed[27],true,"Momentum is spent on the initial capture");
+const momentumFollowups=chess.legalMovesFrom(afterMomentumCapture,27);
+assert.ok(momentumFollowups.length>0,"Momentum offers a second move");
+assert.ok(momentumFollowups.every(m=>!afterMomentumCapture.board[m.to]),"Momentum follow-up cannot capture");
+const momentumSecond=momentumFollowups[0];
+const afterMomentumSecond=chess.makeMove(afterMomentumCapture,momentumSecond);
+assert.equal(afterMomentumSecond.turn,"b","The turn passes after the second move");
+assert.equal(afterMomentumSecond.momentumPending,null,"Momentum continuation clears after use");
+assert.equal(afterMomentumSecond.powerUsed[momentumSecond.to],true,"Momentum remains spent after the knight moves again");
+
+console.log("Momentum compound-move regressions passed.");
