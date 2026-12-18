@@ -173,7 +173,8 @@
       const rook=$("board").querySelector('[data-square="'+rookTo+'"]');
       [king,rook].filter(Boolean).forEach(el=>{el.classList.add("castle-flash");setTimeout(()=>el.classList.remove("castle-flash"),450);});
     }
-    if (finished.over && finished.text.includes("wins") && finished.text.includes(settings.side==="w"?"White":"Black")) spawnBoardEffect(null,"win");
+    const winnerColor=finished.text.includes("White wins")?"w":"b";
+    if (finished.over && finished.text.includes("wins") && (settings.mode==="two" || winnerColor===settings.side)) spawnBoardEffect(null,"win");
     if (!tryPremove()) requestComputerMove();
   }
   function playSound(event) {
