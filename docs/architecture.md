@@ -5,6 +5,7 @@ The chess app is split into small files so rules, interface code, and styling ca
 - `index.html`: page structure and script/style entry points.
 - `css/style.css`: board, layout, responsive styling, and theme variables.
 - `js/chess-engine.js`: position state, FEN parsing, attacks, legal moves, move application, perft, and search.
+- `js/chess-clock.js`: deterministic clock state helpers used by the UI and unit tests.
 - `js/chess-worker.js`: runs computer search and perft self-tests away from the UI thread.
 - `js/app.js`: settings, board rendering, input, move history, promotion, and worker communication.
 - `tests/perft.test.js`: known-position move-generation regression tests.
