@@ -5,11 +5,9 @@ const chess = globalThis.ChessRules;
 assert.ok(chess, "ChessRules should be available after loading the engine");
 
 const start = chess.initialState();
-const kiwi = chess.fromFEN("r3k2r/p1ppqpb1/bn2pnp1/2pP4/1p2P3/2N2N2/PPQBBPPP/R3K2R w KQkq - 0 1");
+const kiwi = chess.fromFEN("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
 
 const startExpected = [20, 400, 8902, 197281];
-const kiwiMoves = chess.legalMoves(kiwi).map(m => chess.squareName(m.from)+chess.squareName(m.to)+(m.castle||"")+(m.promo||""));
-console.log("Kiwipete legal moves:", kiwiMoves.join(" "));
 const kiwiExpected = [48, 2039, 97862];
 
 startExpected.forEach((expected, index) => {
