@@ -101,3 +101,17 @@ assert.equal(timer.finishMove(flagClock,"w",2000),false,"A move after the clock 
 assert.equal(flagClock.flagged,"w","Flag fall records the side that ran out of time");
 
 console.log("Clock regression checks passed: elapsed time, increment, timeout, and undo snapshots.");
+
+
+// Dead-position checks for timeout and ordinary material draws.
+const kingAndKnightsVsKing=chess.fromFEN("7k/8/8/8/8/8/8/1NN1K3 w - - 0 1");
+assert.equal(chess.insufficientMaterial(kingAndKnightsVsKing.board),true,
+  "Two knights against a lone king cannot produce checkmate");
+const kingAndKnightVsKing=chess.fromFEN("7k/8/8/8/8/8/8/2N1K3 w - - 0 1");
+assert.equal(chess.insufficientMaterial(kingAndKnightVsKing.board),true,
+  "A lone knight cannot checkmate a lone king");
+const kingAndBishopVsKing=chess.fromFEN("7k/8/8/8/8/8/8/2B1K3 w - - 0 1");
+assert.equal(chess.insufficientMaterial(kingAndBishopVsKing.board),true,
+  "A lone bishop cannot checkmate a lone king");
+
+console.log("Dead-position regression checks passed.");
