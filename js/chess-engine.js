@@ -33,7 +33,7 @@
   }
   function kingSquare(board,color) { return board.indexOf(color+"K"); }
 
-  function isAttacked(board,sq,by) {
+  function isAttacked(board,sq,by,powers=[]) {
     if (sq < 0) return false;
     const r=sq>>3,c=sq&7, pawnRow=r+(by==="w"?1:-1);
     for (const dc of [-1,1]) if (inside(pawnRow,c+dc)&&board[pawnRow*8+c+dc]===by+"P") return true;
@@ -48,6 +48,21 @@
           rr+=dr; cc+=dc;
         }
       }
+    }
+    // Powered pieces also attack their extra movement squares, including protected destinations.
+    for(let from=0;from<64;from++){
+      const piece=board[from]; if(!piece||piece[0]!==by) continue;
+      const power=powers[from],type=piece[1],fr=from>>3,fc=from&7,dr=(sq>>3)-fr,dc=(sq&7)-fc;
+      if(power==="squire"&&type==="N"&&Math.abs(dr)+Math.abs(dc)===1)return true;
+      if(power==="sidewinder"&&type==="B"&&Math.abs(dr)+Math.abs(dc)===1)return true;
+      if(power==="cornerstone"&&type==="R"&&Math.abs(dr)===1&&Math.abs(dc)===1)return true;
+      if(power==="camel-leap"&&type==="N"&&[[3,1],[1,3]].some(([a,b])=>Math.abs(dr)===a&&Math.abs(dc)===b))return true;
+      if(power==="long-step"&&type==="K"&&Math.max(Math.abs(dr),Math.abs(dc))===2&&Math.abs(dr)<=2&&Math.abs(dc)<=2){
+        const mr=fr+Math.sign(dr),mc=fc+Math.sign(dc);
+        if(!board[mr*8+mc])return true;
+      }
+      if(power==="sidestep"&&type==="P"&&dr===0&&Math.abs(dc)===1)return true;
+      if(power==="backstabber"&&type==="P"&&dr===(by==="w"?1:-1)&&Math.abs(dc)===1)return true;
     }
     return false;
   }
@@ -78,10 +93,10 @@
       }
       if (type==="K") {
         const home=color==="w"?60:4,enemy=opposite(color);
-        if (from===home&&!isAttacked(b,home,enemy)) {
+        if (from===home&&!isAttacked(b,home,enemy,state.powers)) {
           const k=color+"K",q=color+"Q";
-          if (state.castling[k]&&!b[home+1]&&!b[home+2]&&b[home+3]===color+"R"&&!isAttacked(b,home+1,enemy)&&!isAttacked(b,home+2,enemy)) add(home+2,{castle:"K"});
-          if (state.castling[q]&&!b[home-1]&&!b[home-2]&&!b[home-3]&&b[home-4]===color+"R"&&!isAttacked(b,home-1,enemy)&&!isAttacked(b,home-2,enemy)) add(home-2,{castle:"Q"});
+          if (state.castling[k]&&!b[home+1]&&!b[home+2]&&b[home+3]===color+"R"&&!isAttacked(b,home+1,enemy,state.powers)&&!isAttacked(b,home+2,enemy,state.powers)) add(home+2,{castle:"K"});
+          if (state.castling[q]&&!b[home-1]&&!b[home-2]&&!b[home-3]&&b[home-4]===color+"R"&&!isAttacked(b,home-1,enemy,state.powers)&&!isAttacked(b,home-2,enemy,state.powers)) add(home-2,{castle:"Q"});
         }
       }
     } else {
@@ -128,7 +143,7 @@
     const piece=state.board[from]; if (!piece) return [];
     return pseudoMoves(state,from).filter(m=>{
       const next=makeMove(state,m);
-      return !isAttacked(next.board,kingSquare(next.board,piece[0]),opposite(piece[0]));
+      return !isAttacked(next.board,kingSquare(next.board,piece[0]),opposite(piece[0]),next.powers);
     });
   }
   function legalMoves(state) {
@@ -136,7 +151,7 @@
     for (let i=0;i<64;i++) if (state.board[i]&&state.board[i][0]===state.turn) out.push(...legalMovesFrom(state,i));
     return out;
   }
-  function inCheck(state,color=state.turn) { return isAttacked(state.board,kingSquare(state.board,color),opposite(color)); }
+  function inCheck(state,color=state.turn) { return isAttacked(state.board,kingSquare(state.board,color),opposite(color),state.powers); }
   function perft(state,depth) {
     if (depth===0) return 1;
     const moves=legalMoves(state);
