@@ -140,3 +140,46 @@ body[data-piece-style="solid"] .pc{-webkit-text-stroke:0;text-shadow:0 1px 1px r
 .sq.draft-sel{box-shadow:inset 0 0 0 4px #a879df}
 .power-badge{position:absolute;right:3px;top:3px;z-index:4;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#a879df;color:white;font:700 9px/1 system-ui,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 @media(max-width:420px){.power-options{grid-template-columns:1fr}.power-draft{padding:9px}}
+
+
+/* Responsive board layout: prioritize the board, then stack the game panel on narrow screens. */
+main{max-width:1240px;gap:clamp(16px,2.2vw,30px);align-items:flex-start}
+.board-wrap{--board-size:min(68vw,78vh,720px);width:var(--board-size);flex:0 1 var(--board-size)}
+aside{width:min(100%,330px);flex:0 1 330px}
+.board-stage{width:100%;max-width:var(--board-size)}
+.clock{max-width:var(--board-size)}
+@media(max-width:760px){
+  main{width:100%;padding:clamp(8px,2vw,16px);gap:14px}
+  .board-wrap{--board-size:min(94vw,72vh,720px);width:var(--board-size);flex:0 0 var(--board-size);margin-inline:auto}
+  aside{width:min(94vw,720px);flex:1 1 100%;margin-inline:auto}
+}
+@media(max-width:420px){
+  .board-wrap{--board-size:min(96vw,68vh)}
+  h1{font-size:1.3rem}
+  .clock{padding:6px 9px}
+}
+
+/* Full-screen power selection modal; the board remains visible behind it. */
+.power-modal{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:clamp(12px,3vw,32px);background:rgba(8,14,18,.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.power-modal[hidden]{display:none}
+.power-dialog{width:min(100%,680px);max-height:min(88vh,900px);overflow:auto;display:grid;gap:14px;padding:clamp(18px,3vw,30px);border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.power-dialog h2{margin:0;font-size:clamp(1.35rem,3vw,1.9rem);line-height:1.15}
+.power-dialog p{margin:0;color:var(--muted)}
+.power-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:min(48vh,480px);overflow-y:auto;padding:2px}
+.power-option{min-height:112px;align-content:start;gap:7px;padding:13px;border-radius:10px;transition:transform .15s ease,border-color .15s ease,background .15s ease}
+.power-option:not(:disabled):hover{transform:translateY(-2px);border-color:var(--selected);background:var(--panel)}
+.power-option strong{font-size:1rem}
+.power-option small{font-size:.86rem;line-height:1.35;color:var(--muted)}
+.power-option em{font-size:.74rem;letter-spacing:.04em}
+.power-actions{justify-content:flex-end;gap:9px;padding-top:4px}
+.power-actions button,.power-dialog>.act{min-height:42px;border-radius:8px}
+.power-dialog>.act{justify-self:start}
+@media(max-width:520px){
+  .power-modal{padding:10px}
+  .power-dialog{max-height:92dvh;padding:16px;border-radius:13px;gap:11px}
+  .power-options{grid-template-columns:1fr;max-height:52dvh}
+  .power-option{min-height:unset;padding:11px}
+  .power-actions{display:grid;grid-template-columns:1fr 1fr}
+  .power-actions button:last-child{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){.power-option{transition:none}}
