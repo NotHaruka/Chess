@@ -224,7 +224,12 @@
           if (data.move) movePiece(data.move);
         },wait);
       };
-      worker.onerror = () => { thinking = false; $("status").textContent = "The computer worker encountered an error."; };
+      worker.onerror = () => {
+        if (worker) { worker.terminate(); worker = null; }
+        thinking = false;
+        $("status").textContent = "The computer worker encountered an error. Start a new game to retry.";
+        render();
+      };
     }
     thinking = true; thinkingStarted=performance.now(); $("status").textContent = "Computer is thinking…";
     const remaining=clock&&clock.baseMs?remainingTime(state.turn):0;
@@ -412,7 +417,9 @@
     $("new").addEventListener("click",resetGame);
   }
   function runSelfTest() {
-    const testWorker = new Worker("js/chess-worker.js");
+    let testWorker;
+    try { testWorker = new Worker("js/chess-worker.js"); }
+    catch (_) { $("test-result").textContent="Move-generator self-test unavailable in this browser."; return; }
     const testId = "perft-"+Date.now();
     testWorker.onmessage = event => {
       if (event.data.id !== testId) return;
