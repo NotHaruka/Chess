@@ -461,7 +461,7 @@
       if (lastMove && (index===lastMove.from || index===lastMove.to)) cls += " last";
       if (index===checkedKing) cls += " chk"+(result.over&&result.text.includes("Checkmate")?" toppled":"");
       const visibleTargets=abilityMode?targets.filter(m=>m.ability):targets.filter(m=>!m.ability);
-      if (visibleTargets.some(m=>m.to===index)) cls += piece || visibleTargets.some(m=>m.to===index&&m.enPassant) ? " cap" : " mv";
+      if (visibleTargets.some(m=>m.to===index)) cls += abilityMode ? " ability-target" : (piece || visibleTargets.some(m=>m.to===index&&m.enPassant) ? " cap" : " mv");
       square.className = cls; square.dataset.square = String(index);
       square.setAttribute("aria-label",R.squareName(index)+(piece?", "+(piece[0]==="w"?"white ":"black ")+NAMES[piece[1]]:", empty"));
       if (piece) {
