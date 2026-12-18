@@ -80,7 +80,10 @@
   function flagFall(color) {
     if (!clock || clock.flagged) return;
     clock.remaining[color]=0; clock.flagged=color; clock.active=null; clock.lastStamp=null;
-    thinking=false; gameId++; render();
+    thinking=false; gameId++;
+    const winner=R.opposite(color);
+    playSound(settings.mode==="cpu"?(winner===settings.side?"win":"lose"):"win");
+    render();
   }
   function finishClockMove(mover) {
     if (!clock || !clock.baseMs) return true;
@@ -163,7 +166,13 @@
     else playSound(after.captured ? "capture" : "move");
     if (R.inCheck(after)) playSound("check");
     const finished=gameResult(after);
-    if (finished.over) { premove=null; premoveSelection=null; premoveTargets=[]; playSound(finished.text.includes("wins")?"win":"draw"); }
+    if (finished.over) {
+      premove=null; premoveSelection=null; premoveTargets=[];
+      if (finished.text.includes("wins")) {
+        const winner=finished.text.includes("White wins")?"w":"b";
+        playSound(settings.mode==="cpu"&&winner!==settings.side?"lose":"win");
+      } else playSound("draw");
+    }
     if (settings.mode === "cpu" && settings.flipMode === "follow") flipped = settings.side === "b";
     if (settings.mode === "two" && settings.flipMode === "auto") {
       flipped = after.turn === "b"; rotationLock=true;
