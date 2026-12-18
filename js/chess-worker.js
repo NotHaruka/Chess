@@ -1,8 +1,13 @@
-/* Search runs off the UI thread so clocks and interactions remain responsive. */
+/* Search and perft checks run off the UI thread. */
 importScripts("chess-engine.js");
 self.onmessage = function (event) {
-  const {id, state, level} = event.data;
+  const {id, state, level, type} = event.data;
   try {
+    if (type === "selftest") {
+      self.postMessage({id,test:ChessRules.selfTest()});
+      return;
+    }
+    if (type === "cancel") return;
     const move = ChessRules.searchBest(state, Math.max(1, Math.min(5, Number(level)||1)));
     self.postMessage({id, move});
   } catch (error) {
