@@ -68,3 +68,7 @@ button.act:disabled{opacity:.4;cursor:default}
 .custom-time{display:grid;gap:6px;padding:8px;background:rgba(127,127,127,.08);border-radius:3px}
 .custom-time label{display:flex;justify-content:space-between;gap:8px}
 .custom-time input{width:76px;font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:3px 5px}
+
+.sq.pre{box-shadow:inset 0 0 0 3px #2878dc}
+.sq.pre-target::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(40,120,220,.72);z-index:2}
+.sq.pre-target{background-image:linear-gradient(rgba(40,120,220,.14),rgba(40,120,220,.14))}
