@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
   const DEFAULT_SETTINGS = {
     mode:"cpu", side:"w", level:2, timeControl:"untimed", customMinutes:5, customIncrement:0,
-    flipMode:"follow", palette:"sage", volume:0.5, fxLevel:"subtle", theme:"system"
+    flipMode:"follow", palette:"sage", volume:0.5, fxLevel:"subtle", theme:"system", premoveDelay:300
   };
   function loadSettings() {
     try {
@@ -18,6 +18,7 @@
   let states = [], moves = [], selected = null, targets = [], pendingPromotion = null;
   let lastMove = null, flipped = false, thinking = false, gameId = 0, worker = null;
   let audioContext = null, clock = null, clockInterval = null, lastLowTick = -1, rotationLock = false;
+  let premove = null, premoveSelection = null, premoveTargets = [], thinkingStarted = 0;
 
   function saveSettings() {
     try { localStorage.setItem("chess-settings", JSON.stringify(settings)); } catch (_) {}
@@ -30,7 +31,7 @@
     $("timeControl").value = settings.timeControl; $("custom-minutes").value = settings.customMinutes;
     $("custom-increment").value = settings.customIncrement; $("custom-time").hidden = settings.timeControl !== "custom";
     $("palette").value = settings.palette; $("volume").value = settings.volume;
-    $("fxLevel").value = settings.fxLevel; $("theme").value = settings.theme;
+    $("fxLevel").value = settings.fxLevel; $("theme").value = settings.theme; $("premoveDelay").value = String(settings.premoveDelay);
     $("side").disabled = settings.mode !== "cpu";
     $("level").disabled = settings.mode !== "cpu";
   }
@@ -132,9 +133,18 @@
   function resetGame() {
     gameId++; thinking = false; pendingPromotion = null;
     if (worker) worker.postMessage({type:"cancel",id:gameId});
-    states = [R.initialState()]; moves = []; selected = null; targets = []; lastMove = null; clock=newClock();
+    states = [R.initialState()]; moves = []; selected = null; targets = []; lastMove = null; clock=newClock(); premove=null; premoveSelection=null; premoveTargets=[];
     flipped = settings.mode === "cpu" && settings.flipMode === "follow" && settings.side === "b";
     render(); requestComputerMove();
+  }
+  function tryPremove() {
+    if (!premove || settings.mode!=="cpu" || current().turn!==settings.side) return false;
+    const queued=premove; premove=null; premoveSelection=null; premoveTargets=[];
+    const legal=R.legalMovesFrom(current(),queued.from);
+    let move=legal.find(m=>m.to===queued.to);
+    if (move && move.promo) move=legal.find(m=>m.to===queued.to&&m.promo==="Q");
+    if (!move) { playSound("invalid"); render(); return false; }
+    playSound("premove"); movePiece(move); return true;
   }
   function movePiece(move) {
     const before = current(), clockBefore=cloneClock(clock);
@@ -155,7 +165,8 @@
       flipped = after.turn === "b"; rotationLock=true;
       setTimeout(()=>{rotationLock=false;},460);
     }
-    render(); requestComputerMove();
+    render();
+    if (!tryPremove()) requestComputerMove();
   }
   function playSound(event) {
     if (settings.volume <= 0) return;
@@ -172,7 +183,7 @@
         win:[[392,0,.1,"sine"],[494,.12,.1,"sine"],[587,.24,.16,"sine"]],
         lose:[[330,0,.12,"triangle"],[247,.16,.2,"triangle"]],
         draw:[[330,0,.1,"sine"],[330,.14,.1,"sine"]],
-        lowtime:[[780,0,.035,"square"]]
+        lowtime:[[780,0,.035,"square"]], premove:[[420,0,.045,"sine"]], invalid:[[170,0,.09,"triangle"]]
       };
       const now=audioContext.currentTime;
       for (const [frequency,delay,duration,type] of (patterns[event]||patterns.move)) {
@@ -196,13 +207,17 @@
       worker.onmessage = event => {
         const data = event.data;
         if (data.id !== gameId || (clock && clock.flagged)) return;
-        thinking = false;
-        if (data.error) { $("status").textContent = "Engine error: "+data.error; return; }
-        if (data.move) movePiece(data.move);
+        const wait=Math.max(0,Number(settings.premoveDelay||300)-(performance.now()-thinkingStarted));
+        setTimeout(()=>{
+          if (data.id !== gameId || (clock && clock.flagged)) return;
+          thinking = false;
+          if (data.error) { $("status").textContent = "Engine error: "+data.error; render(); return; }
+          if (data.move) movePiece(data.move);
+        },wait);
       };
       worker.onerror = () => { thinking = false; $("status").textContent = "The computer worker encountered an error."; };
     }
-    thinking = true; $("status").textContent = "Computer is thinking…";
+    thinking = true; thinkingStarted=performance.now(); $("status").textContent = "Computer is thinking…";
     const remaining=clock&&clock.baseMs?remainingTime(state.turn):0;
     const cap=settings.level===3?2500:settings.level===2?900:300;
     const timeBudget=remaining?Math.max(100,Math.min(cap,remaining/30+clock.incrementMs)):0;
@@ -210,6 +225,9 @@
   }
   function onSquare(index) {
     const state = current();
+    if (settings.mode==="cpu" && !humanTurn() && !gameResult(state).over) {
+      handlePremoveSquare(index,state); return;
+    }
     if (thinking || rotationLock || pendingPromotion || !humanTurn() || gameResult(state).over) return;
     if (selected !== null) {
       const matching = targets.filter(m => m.to === index);
@@ -223,6 +241,17 @@
     } else { selected = null; targets = []; }
     render();
   }
+  function handlePremoveSquare(index,state) {
+    if (premove && premove.from===index) { premove=null; premoveSelection=null; premoveTargets=[]; render(); return; }
+    if (premoveSelection!==null) {
+      const hit=premoveTargets.find(m=>m.to===index);
+      if (hit) { premove={from:premoveSelection,to:index}; premoveSelection=null; premoveTargets=[]; playSound("premove"); render(); return; }
+    }
+    if (state.board[index] && state.board[index][0]===settings.side) {
+      premoveSelection=index; premoveTargets=R.pseudoMoves(state,index);
+    } else { premoveSelection=null; premoveTargets=[]; }
+    render();
+  }
   function render() {
     const state = current(), result = gameResult(state), board = $("board");
     board.classList.toggle("flipped",flipped);
@@ -234,6 +263,8 @@
       square.type = "button";
       let cls = "sq"+((row+col)%2?" d":"");
       if (index===selected) cls += " sel";
+      if (premoveSelection===index || (premove&&(premove.from===index||premove.to===index))) cls += " pre";
+      if (premoveTargets.some(m=>m.to===index) || (premove&&premove.to===index)) cls += " pre-target";
       if (lastMove && (index===lastMove.from || index===lastMove.to)) cls += " last";
       if (index===checkedKing) cls += " chk";
       if (targets.some(m=>m.to===index)) cls += piece || targets.some(m=>m.to===index&&m.enPassant) ? " cap" : " mv";
@@ -277,14 +308,14 @@
     let popped=moves.pop(); states.pop(); let restore=popped.clockBefore;
     if (settings.mode==="cpu" && moves.length && current().turn!==settings.side) { popped=moves.pop(); states.pop(); restore=popped.clockBefore; }
     if (restore) clock=cloneClock(restore);
-    selected=null; targets=[]; pendingPromotion=null; lastMove=moves.length?moves[moves.length-1].move:null;
+    selected=null; targets=[]; pendingPromotion=null; premove=null; premoveSelection=null; premoveTargets=[]; lastMove=moves.length?moves[moves.length-1].move:null;
     render(); requestComputerMove();
   }
   function bindSettings() {
     for (const [id,key,convert] of [
       ["mode","mode",v=>v],["side","side",v=>v],["level","level",Number],["timeControl","timeControl",v=>v],
       ["flipMode","flipMode",v=>v],["palette","palette",v=>v],
-      ["volume","volume",Number],["fxLevel","fxLevel",v=>v],["theme","theme",v=>v]
+      ["volume","volume",Number],["fxLevel","fxLevel",v=>v],["theme","theme",v=>v],["premoveDelay","premoveDelay",Number]
     ]) $(id).addEventListener("change",event=>{
       settings[key]=convert(event.target.value); saveSettings(); applySettings();
       if (key==="mode"||key==="side"||key==="level"||key==="flipMode"||key==="timeControl") resetGame();
@@ -292,6 +323,8 @@
     $("custom-minutes").addEventListener("change",event=>{settings.customMinutes=Math.max(1,Math.min(180,Number(event.target.value)||5));saveSettings();resetGame();});
     $("custom-increment").addEventListener("change",event=>{settings.customIncrement=Math.max(0,Math.min(60,Number(event.target.value)||0));saveSettings();resetGame();});
     $("reset-settings").addEventListener("click",()=>{settings={...DEFAULT_SETTINGS};saveSettings();applySettings();resetGame();});
+    $("board").addEventListener("contextmenu",event=>{event.preventDefault();premove=null;premoveSelection=null;premoveTargets=[];render();});
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&(premove||premoveSelection!==null)){premove=null;premoveSelection=null;premoveTargets=[];render();}});
     $("undo").addEventListener("click",undo);
     $("flip").addEventListener("click",()=>{flipped=!flipped;render();});
     $("new").addEventListener("click",resetGame);
