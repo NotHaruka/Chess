@@ -380,3 +380,19 @@ assert.equal(afterMomentumSecond.momentumPending,null,"Momentum continuation cle
 assert.equal(afterMomentumSecond.powerUsed[momentumSecond.to],true,"Momentum remains spent after the knight moves again");
 
 console.log("Momentum compound-move regressions passed.");
+
+
+// Active abilities still update orthodox turn and castling bookkeeping.
+const blackBulwark=chess.fromFEN("4k3/8/8/8/8/8/8/r3K3 b - - 0 7");
+blackBulwark.powers[56]="bulwark";
+const blackBulwarkMove=chess.legalMovesFrom(blackBulwark,56).find(m=>m.ability==="bulwark");
+assert.ok(blackBulwarkMove,"Black can use Bulwark");
+assert.equal(chess.makeMove(blackBulwark,blackBulwarkMove).fullmove,8,"A black active ability completes the full move number");
+
+const swapCastleRights=chess.fromFEN("r3k2r/8/8/8/8/8/8/RN2K2R w KQkq - 0 1");
+swapCastleRights.powers[57]="swap";
+const swapRook=chess.legalMovesFrom(swapCastleRights,57).find(m=>m.ability==="swap"&&m.to===56);
+assert.ok(swapRook,"Swap can exchange with a rook on its original corner");
+assert.equal(chess.makeMove(swapCastleRights,swapRook).castling.wQ,false,"Swapping the original queenside rook revokes that castling right");
+
+console.log("Active ability turn and castling bookkeeping regressions passed.");
