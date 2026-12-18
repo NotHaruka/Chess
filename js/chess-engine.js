@@ -194,4 +194,4 @@
     return {passed:actualStart.every((n,i)=>n===expectedStart[i])&&actualKiwi.every((n,i)=>n===expectedKiwi[i]),start:{expected:expectedStart,actual:actualStart},kiwipete:{expected:expectedKiwi,actual:actualKiwi}};
   }
   root.ChessRules={initialState,fromFEN,squareName,opposite,isAttacked,pseudoMoves,makeMove,legalMovesFrom,legalMoves,inCheck,perft,insufficientMaterial,searchBest,selfTest};
-})(typeof self!=="undefined"?self:window);
+})(typeof self!=="undefined"?self:(typeof window!=="undefined"?window:globalThis));
