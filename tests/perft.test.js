@@ -139,7 +139,7 @@ console.log("Initial passive power movement regressions passed.");
 // Passive power-up regression coverage: capture protection, Long Bow, and king attacks.
 const powerCatalog=chess.POWER_CATALOG;
 assert.ok(powerCatalog && Object.values(powerCatalog).filter(power=>power.kind==="passive").length===15,"The catalog exposes all 15 passive powers");
-assert.equal(Object.keys(powerCatalog).length,22,"The catalog exposes passive, modifier, and first active powers");
+assert.equal(Object.keys(powerCatalog).length,27,"The catalog exposes passive, modifier, and first active powers");
 const phalanx=chess.fromFEN("7k/8/8/2p5/3PP3/8/8/4K3 b - - 0 1");
 phalanx.powers[35]="phalanx";
 assert.ok(!chess.legalMovesFrom(phalanx,26).some(m=>m.to===35),"Phalanx is protected by an adjacent friendly pawn");
@@ -268,3 +268,54 @@ assert.equal(afterDisarm.powerUsed[57],true,"Disarm is marked spent");
 assert.equal(afterDisarm.turn,"b","Disarm consumes the full turn");
 
 console.log("Active ability regressions passed: Swap, Escape Hatch, Retreat, Teleport, and Disarm.");
+
+
+// Remaining active ability regression checks.
+const bulwarkState=chess.fromFEN("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+bulwarkState.powers[56]="bulwark";
+const bulwarkMove=chess.legalMovesFrom(bulwarkState,56).find(m=>m.ability==="bulwark");
+assert.ok(bulwarkMove,"Bulwark can be activated without moving the rook");
+const afterBulwark=chess.makeMove(bulwarkState,bulwarkMove);
+assert.equal(afterBulwark.shieldTurns[56],3,"Bulwark starts with three enemy turns of protection");
+assert.equal(afterBulwark.powerUsed[56],true,"Bulwark is marked spent");
+assert.equal(chess.canBeCaptured(afterBulwark,56,"bN"),false,"Bulwark prevents captures while active");
+
+const freezeState=chess.fromFEN("4k3/8/8/8/8/8/3n4/2B1K3 w - - 0 1");
+freezeState.powers[58]="freeze";
+const freezeMove=chess.legalMovesFrom(freezeState,58).find(m=>m.ability==="freeze"&&m.to===51);
+assert.ok(freezeMove,"Freeze targets an adjacent enemy piece");
+const afterFreeze=chess.makeMove(freezeState,freezeMove);
+assert.equal(afterFreeze.frozen[51],true,"Freeze disables the target for its next turn");
+assert.deepEqual(chess.legalMovesFrom(afterFreeze,51),[],"Frozen piece has no legal moves");
+const blackReply=chess.legalMoves(afterFreeze).find(m=>m.from===4);
+assert.ok(blackReply,"The frozen side may still move another piece");
+const afterFrozenTurn=chess.makeMove(afterFreeze,blackReply);
+assert.equal(afterFrozenTurn.frozen[51],false,"Freeze expires after the owner's next turn");
+
+const reinforceState=chess.fromFEN("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+reinforceState.powers[56]="reinforce";reinforceState.capturedPieces.w=["P"];
+const reinforceMove=chess.legalMovesFrom(reinforceState,56).find(m=>m.ability==="reinforce"&&m.to===48);
+assert.ok(reinforceMove,"Reinforce targets an empty square on the second rank");
+const afterReinforce=chess.makeMove(reinforceState,reinforceMove);
+assert.equal(afterReinforce.board[48],"wP","Reinforce creates a friendly pawn");
+assert.deepEqual(afterReinforce.capturedPieces.w,[],"Reinforce consumes the captured pawn reserve");
+assert.equal(afterReinforce.board[56],"wR","Reinforce leaves its rook in place");
+
+const rallyState=chess.fromFEN("4k3/8/8/8/8/P7/1P6/R3K3 w - - 0 1");
+rallyState.powers[56]="rally";
+const rallyMove=chess.legalMovesFrom(rallyState,56).find(m=>m.ability==="rally");
+assert.ok(rallyMove,"Rally is available on its rook");
+const afterRally=chess.makeMove(rallyState,rallyMove);
+assert.equal(afterRally.board[40],"wP","Rally advances a pawn with a clear square ahead");
+assert.equal(afterRally.board[48],"wP","Rally also advances a pawn from the second rank");
+assert.equal(afterRally.board[56],"wR","Rally leaves the activating rook in place");
+
+const resurrectState=chess.fromFEN("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
+resurrectState.powers[59]="resurrect";resurrectState.capturedPieces.w=["N","P","R"];
+const resurrectMove=chess.legalMovesFrom(resurrectState,59).find(m=>m.ability==="resurrect"&&m.to===56);
+assert.ok(resurrectMove,"Resurrect targets an empty square on the back rank");
+const afterResurrect=chess.makeMove(resurrectState,resurrectMove);
+assert.equal(afterResurrect.board[56],"wR","Resurrect returns the most recently captured non-pawn piece");
+assert.deepEqual(afterResurrect.capturedPieces.w,["N","P"],"Resurrect removes the revived piece from the captured reserve");
+
+console.log("Remaining active ability regressions passed: Bulwark, Freeze, Reinforce, Rally, and Resurrect.");
