@@ -28,6 +28,7 @@
       <details open>
         <summary>Game settings</summary>
         <div class="opts">
+          <label>Power-Up mode <input id="powerMode" type="checkbox"></label>
           <label>Opponent <select id="mode"><option value="cpu">Computer</option><option value="two">Second player</option></select></label>
           <label>You play <select id="side"><option value="w">White</option><option value="b">Black</option></select></label>
           <label>Level <select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select></label>
@@ -51,6 +52,7 @@
       <button class="act alt" id="reset-settings">Reset settings</button>
     </div>
     <div id="move-announcer" class="sr-only" aria-live="polite"></div>
+    <section id="power-draft" class="power-draft" hidden aria-live="polite"></section>
     <div id="test-result" aria-live="polite"></div>
   </aside>
 </main>
