@@ -17,7 +17,7 @@
       board[c] = "b"+back[c]; board[8+c] = "bP";
       board[48+c] = "wP"; board[56+c] = "w"+back[c];
     }
-    return { board, turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
+    return { board, powers:Array(64).fill(null), turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
   }
   function fromFEN(fen) {
     const [placement,turn,rights,ep,half,full] = fen.trim().split(/\s+/);
@@ -29,7 +29,7 @@
         else { board[r*8+c] = (ch===ch.toUpperCase()?"w":"b")+ch.toUpperCase(); c++; }
       }
     });
-    return {board,turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
+    return {board,powers:Array(64).fill(null),turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
   }
   function kingSquare(board,color) { return board.indexOf(color+"K"); }
 
@@ -95,12 +95,25 @@
         }
       }
     }
+    // Passive power-up movement additions; all moves still pass through king-safety validation.
+    const power=(state.powers||[])[from];
+    const addPower=to=>{if(inside(to>>3,to&7)&&(!b[to]||b[to][0]!==color))add(to,{powerMove:true});};
+    if(power==="sidestep"&&type==="P")for(const dc of [-1,1])if(inside(r,c+dc)&&!b[r*8+c+dc])addPower(r*8+c+dc);
+    if(power==="backstabber"&&type==="P")for(const dc of [-1,1]){const rr=r+(color==="w"?1:-1),cc=c+dc;if(inside(rr,cc)){const to=rr*8+cc;if(b[to]&&b[to][0]!==color)addPower(to);}}
+    if(power==="sprinter"&&type==="P"){const d=color==="w"?-1:1,allowed=color==="w"?(r===6||r===5):(r===1||r===2),mid=(r+d)*8+c,to=(r+2*d)*8+c;if(allowed&&inside(r+2*d,c)&&!b[mid]&&!b[to])add(to,{powerMove:true,doubleStep:true});}
+    if((power==="squire"&&type==="N")||(power==="sidewinder"&&type==="B"))for(const [dr,dc] of ROOK){const rr=r+dr,cc=c+dc;if(inside(rr,cc))addPower(rr*8+cc);}
+    if(power==="cornerstone"&&type==="R")for(const [dr,dc] of BISHOP){const rr=r+dr,cc=c+dc;if(inside(rr,cc))addPower(rr*8+cc);}
+    if(power==="camel-leap"&&type==="N")for(const [dr,dc] of [[-3,-1],[-3,1],[-1,-3],[-1,3],[1,-3],[1,3],[3,-1],[3,1]]){const rr=r+dr,cc=c+dc;if(inside(rr,cc))addPower(rr*8+cc);}
+    if(power==="long-step"&&type==="K")for(const [dr,dc] of KING){const rr=r+2*dr,cc=c+2*dc,mr=r+dr,mc=c+dc;if(inside(rr,cc)&&!b[mr*8+mc])addPower(rr*8+cc);}
+    if(power==="early-bloom"&&type==="P"){const target=color==="w"?1:6;for(let i=out.length-1;i>=0;i--){const m=out[i];if((m.to>>3)===target&&!m.promo){out.splice(i,1);for(const promo of ["Q","R","B","N"])out.push({...m,promo});}}}
     return out;
   }
   function makeMove(state,move) {
     const board=state.board.slice(),piece=board[move.from],color=piece[0];
+    const powers=(state.powers||Array(64).fill(null)).slice();
     let captured=board[move.to];
     board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
+    powers[move.to]=move.promo?null:powers[move.from]; powers[move.from]=null;
     if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; }
     if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; }
     if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; }
@@ -109,7 +122,7 @@
     const rookRights={56:"wQ",63:"wK",0:"bQ",7:"bK"};
     if (rookRights[move.from]) castling[rookRights[move.from]]=false;
     if (rookRights[move.to]) castling[rookRights[move.to]]=false;
-    return {board,turn:opposite(color),castling,ep:piece[1]==="P"&&Math.abs(move.to-move.from)===16?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
+    return {board,powers,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
   }
   function legalMovesFrom(state,from) {
     const piece=state.board[from]; if (!piece) return [];
