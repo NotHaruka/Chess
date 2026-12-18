@@ -14,7 +14,9 @@
 <main>
   <section class="board-wrap">
     <h1>Chess</h1>
+    <div class="clock" id="clock-top" aria-live="off"></div>
     <div id="board" role="grid" aria-label="Chess board"></div>
+    <div class="clock" id="clock-bottom" aria-live="off"></div>
   </section>
   <aside>
     <div id="status" role="status" aria-live="polite">Starting game…</div>
@@ -29,8 +31,10 @@
           <label>Opponent <select id="mode"><option value="cpu">Computer</option><option value="two">Second player</option></select></label>
           <label>You play <select id="side"><option value="w">White</option><option value="b">Black</option></select></label>
           <label>Level <select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select></label>
-          <label>Flip mode <select id="flipMode"><option value="follow">Follow my side</option><option value="off">Off</option></select></label>
-          <label>Palette <select id="palette"><option value="sage">Sage</option></select></label>
+          <label>Time control <select id="timeControl"><option value="untimed">Untimed</option><option value="1+0">Bullet · 1+0</option><option value="2+1">Bullet · 2+1</option><option value="3+0">Blitz · 3+0</option><option value="3+2">Blitz · 3+2</option><option value="5+0">Blitz · 5+0</option><option value="10+0">Rapid · 10+0</option><option value="10+5">Rapid · 10+5</option><option value="15+10">Rapid · 15+10</option><option value="30+0">Classical · 30+0</option><option value="60+0">Classical · 60+0</option><option value="custom">Custom</option></select></label>
+          <div id="custom-time" class="custom-time" hidden><label>Minutes <input id="custom-minutes" type="number" min="1" max="180" value="5"></label><label>Increment (seconds) <input id="custom-increment" type="number" min="0" max="60" value="0"></label></div>
+          <label>Flip mode <select id="flipMode"><option value="follow">Follow my side</option><option value="auto">Auto (two players)</option><option value="off">Off</option></select></label>
+          <label>Palette <select id="palette"><option value="sage">Sage</option><option value="walnut">Walnut</option><option value="ice">Ice</option><option value="slate">Slate</option><option value="rose">Rose</option><option value="contrast">High contrast</option><option value="colorblind">Color-blind safe</option></select></label>
           <label>Volume <input id="volume" type="range" min="0" max="1" step=".05" value=".5"></label>
           <label>Effects <select id="fxLevel"><option value="off">Off</option><option value="subtle" selected>Subtle</option><option value="full">Full</option></select></label>
           <label>Page theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
@@ -41,6 +45,7 @@
       <button class="act" id="undo">Undo move</button>
       <button class="act alt" id="flip">Flip board</button>
       <button class="act alt" id="new">New game</button>
+      <button class="act alt" id="reset-settings">Reset settings</button>
     </div>
     <div id="test-result" aria-live="polite"></div>
   </aside>
