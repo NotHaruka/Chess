@@ -216,3 +216,55 @@ vaultAttack.powers[56]="vault";
 assert.equal(chess.isAttacked(vaultAttack.board,0,"w",vaultAttack.powers,vaultAttack.powerUsed),true,
   "Vault attacks through one enemy blocker");
 console.log("Phase and Vault king-safety regression checks passed.");
+
+
+// Active ability regression checks: abilities are one-use, full-turn actions.
+const swapState=chess.fromFEN("4k3/8/8/8/8/8/8/RN2K3 w - - 0 1");
+swapState.powers[57]="swap";
+const swapMove=chess.legalMovesFrom(swapState,57).find(m=>m.ability==="swap"&&m.to===56);
+assert.ok(swapMove,"Swap can target a friendly non-king piece");
+const afterSwap=chess.makeMove(swapState,swapMove);
+assert.equal(afterSwap.board[56],"wN","Swap moves the knight onto the ally's square");
+assert.equal(afterSwap.board[57],"wR","Swap moves the ally onto the knight's former square");
+assert.equal(afterSwap.powers[56],"swap","Swap power follows its knight");
+assert.equal(afterSwap.powerUsed[56],true,"Swap is marked spent");
+assert.equal(afterSwap.turn,"b","Swap consumes the full turn");
+assert.ok(!chess.legalMovesFrom(afterSwap,56).some(m=>m.ability==="swap"),"A spent Swap cannot be used again");
+
+const escapeState=chess.fromFEN("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+escapeState.powers[60]="escape-hatch";
+const escapeMove=chess.legalMovesFrom(escapeState,60).find(m=>m.ability==="escape-hatch"&&m.to===43);
+assert.ok(escapeMove,"Escape Hatch generates a knight-shaped king move");
+const afterEscape=chess.makeMove(escapeState,escapeMove);
+assert.equal(afterEscape.board[43],"wK","Escape Hatch moves the king");
+assert.equal(afterEscape.powerUsed[43],true,"Escape Hatch is marked spent");
+
+const retreatState=chess.fromFEN("4k3/8/8/8/8/8/8/1N2K3 w - - 0 1");
+retreatState.powers[57]="retreat";
+retreatState.origins[42]=57;
+retreatState.board[42]="wN";retreatState.board[57]=null;retreatState.powers[42]="retreat";retreatState.powers[57]=null;
+const retreatMove=chess.legalMovesFrom(retreatState,42).find(m=>m.ability==="retreat"&&m.to===57);
+assert.ok(retreatMove,"Retreat returns a moved piece to its tracked original square");
+const afterRetreat=chess.makeMove(retreatState,retreatMove);
+assert.equal(afterRetreat.board[57],"wN","Retreat places the piece on its starting square");
+assert.equal(afterRetreat.powerUsed[57],true,"Retreat is marked spent");
+
+const teleportState=chess.fromFEN("4k3/8/8/8/8/8/8/2B1K3 w - - 0 1");
+teleportState.powers[58]="teleport";
+const teleportMove=chess.legalMovesFrom(teleportState,58).find(m=>m.ability==="teleport"&&m.to===35);
+assert.ok(teleportMove,"Teleport can target an empty square on the player's own half");
+const afterTeleport=chess.makeMove(teleportState,teleportMove);
+assert.equal(afterTeleport.board[35],"wB","Teleport relocates the bishop");
+assert.equal(afterTeleport.powerUsed[35],true,"Teleport is marked spent");
+
+const disarmState=chess.fromFEN("4k3/8/8/8/8/8/3b4/1N2K3 w - - 0 1");
+disarmState.powers[51]="sidewinder";disarmState.powers[57]="disarm";
+const disarmMove=chess.legalMovesFrom(disarmState,57).find(m=>m.ability==="disarm"&&m.to===51);
+assert.ok(disarmMove,"Disarm targets an enemy piece a knight's move away");
+const afterDisarm=chess.makeMove(disarmState,disarmMove);
+assert.equal(afterDisarm.board[51],"bB","Disarm does not capture its target");
+assert.equal(afterDisarm.powers[51],null,"Disarm permanently removes the target's power");
+assert.equal(afterDisarm.powerUsed[57],true,"Disarm is marked spent");
+assert.equal(afterDisarm.turn,"b","Disarm consumes the full turn");
+
+console.log("Active ability regressions passed: Swap, Escape Hatch, Retreat, Teleport, and Disarm.");
