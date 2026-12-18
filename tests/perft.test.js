@@ -185,3 +185,20 @@ assert.deepEqual(chess.legalMovesFrom(earlyBloom,16).filter(m=>m.to===8).map(m=>
 const promotedPower=chess.makeMove(earlyBloom,chess.legalMovesFrom(earlyBloom,16).find(m=>m.to===8&&m.promo==="Q"));
 assert.equal(promotedPower.powers[8],null,"Promotion removes the pawn's power");
 console.log("Power-aware material, Sprinter en passant, and Early Bloom regression checks passed.");
+
+const phaseState=chess.fromFEN("7k/8/8/8/8/P7/8/R3K3 w - - 0 1");
+phaseState.powers[56]="phase";
+const phaseMove=chess.legalMovesFrom(phaseState,56).find(m=>m.to===32&&m.powerUse);
+assert.ok(phaseMove,"Phase can slide through one friendly blocker");
+const afterPhase=chess.makeMove(phaseState,phaseMove);
+assert.equal(afterPhase.board[40],"wP","Phase does not capture or move the crossed friendly piece");
+assert.equal(afterPhase.powerUsed[32],true,"Phase is marked spent after use");
+assert.equal(afterPhase.powers[32],"phase","Phase remains attached to its rook");
+const vaultState=chess.fromFEN("7k/8/8/8/8/n7/8/R3K3 w - - 0 1");
+vaultState.powers[56]="vault";
+const vaultMove=chess.legalMovesFrom(vaultState,56).find(m=>m.to===32&&m.powerUse);
+assert.ok(vaultMove,"Vault can slide over one enemy blocker");
+const afterVault=chess.makeMove(vaultState,vaultMove);
+assert.equal(afterVault.board[40],"bN","Vault leaves the crossed enemy piece in place");
+assert.equal(afterVault.powerUsed[32],true,"Vault is marked spent after use");
+console.log("Phase and Vault modifier regression checks passed.");
