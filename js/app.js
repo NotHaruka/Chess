@@ -55,7 +55,7 @@
   function cloneClock(value) { return ChessClock.clone(value); }
   function remainingTime(color) { return ChessClock.remaining(clock,color,performance.now()); }
   function canStillMate(color) {
-    return !R.insufficientMaterial(current().board);
+    return !R.insufficientMaterial(current().board,current().powers);
   }
   function formatClock(ms) {
     const seconds=Math.ceil(ms/1000),minutes=Math.floor(seconds/60),rest=seconds%60;
@@ -107,7 +107,7 @@
       ? {over:true,text:"Checkmate. "+(state.turn==="w"?"Black":"White")+" wins."}
       : {over:true,text:"Stalemate. The game is a draw."};
     if (state.halfmove >= 100) return {over:true,text:"Draw by the fifty-move rule."};
-    if (R.insufficientMaterial(state.board)) return {over:true,text:"Draw. Neither side has enough material to checkmate."};
+    if (R.insufficientMaterial(state.board,state.powers)) return {over:true,text:"Draw. Neither side has enough material to checkmate."};
     return {over:false,text:(check?"Check. ":"")+(state.turn==="w"?"White":"Black")+" to move."};
   }
   function notation(before, move, after) {
