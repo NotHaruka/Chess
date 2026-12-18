@@ -117,9 +117,9 @@
       if((state.powers||[])[from]==="long-bow"&&type==="B"){
         for(const [dr,dc] of BISHOP){let rr=r+dr,cc=c+dc;
           while(inside(rr,cc)){const to=rr*8+cc,block=b[to];
-            if(!block)add(to,{powerMove:true});
-            else if(block[0]!==color&&block[1]==="P")add(to,{powerMove:true});
-            else {if(block[0]!==color)add(to,{powerMove:true});break;}
+            if(!block){if(!out.some(m=>m.to===to))add(to,{powerMove:true});}
+            else if(block[0]!==color&&block[1]==="P"){if(!out.some(m=>m.to===to))add(to,{powerMove:true});}
+            else {if(block[0]!==color&&!out.some(m=>m.to===to))add(to,{powerMove:true});break;}
             if(block&&block[1]!=="P")break;
             rr+=dr;cc+=dc;
           }
