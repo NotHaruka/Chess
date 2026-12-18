@@ -387,6 +387,7 @@
   function renderPowerDraft(){
     const panel=$("power-draft");if(!panel)return;
     panel.hidden=!drafting;
+    panel.classList.toggle("choosing-piece",drafting&&!draftPass&&draftSelectedSquare===null);
     if(!drafting){panel.innerHTML="";return;}
     panel.innerHTML="";
     const dialog=document.createElement("div");dialog.className="power-dialog";
@@ -398,8 +399,9 @@
     }
     const count=draftAssignments.filter(Boolean).length;
     const counter=document.createElement("p");counter.textContent=(draftSide==="w"?"White":"Black")+" · Powered pieces: "+count+" of 4";dialog.appendChild(counter);
-    const help=document.createElement("p");help.textContent=draftSelectedSquare===null?"Select one of your pieces on the board.":"Choose a passive power for "+R.squareName(draftSelectedSquare)+".";dialog.appendChild(help);
+    const help=document.createElement("p");help.textContent=draftSelectedSquare===null?"Tap one of your pieces on the board. The board stays interactive.":"Choose a power for "+R.squareName(draftSelectedSquare)+".";dialog.appendChild(help);
     if(draftSelectedSquare!==null){
+      const changePiece=document.createElement("button");changePiece.type="button";changePiece.className="act alt";changePiece.textContent="Choose another piece";changePiece.addEventListener("click",()=>{draftSelectedSquare=null;render();});dialog.appendChild(changePiece);
       const type=current().board[draftSelectedSquare][1],catalog=Object.entries(R.POWER_CATALOG).filter(([,p])=>p.pieces.includes(type));
       const list=document.createElement("div");list.className="power-options";
       for(const [id,power] of catalog){
