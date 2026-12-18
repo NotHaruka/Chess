@@ -74,6 +74,7 @@
   function pseudoMoves(state,from) {
     const b=state.board,p=b[from]; if (!p) return [];
     const color=p[0],type=p[1],r=from>>3,c=from&7,out=[];
+    const power=(state.powers||[])[from];
     const add=(to,extra={})=>out.push({from,to,...extra});
     if (type==="P") {
       const d=color==="w"?-1:1, nr=r+d;
@@ -143,7 +144,6 @@
       }
     }
     // Passive power-up movement additions; all moves still pass through king-safety validation.
-    const power=(state.powers||[])[from];
     const addPower=to=>{if(inside(to>>3,to&7)&&(!b[to]||b[to][0]!==color))add(to,{powerMove:true});};
     if(power==="sidestep"&&type==="P")for(const dc of [-1,1])if(inside(r,c+dc)&&!b[r*8+c+dc])addPower(r*8+c+dc);
     if(power==="backstabber"&&type==="P")for(const dc of [-1,1]){const rr=r+(color==="w"?1:-1),cc=c+dc;if(inside(rr,cc)){const to=rr*8+cc;if(b[to]&&b[to][0]!==color)addPower(to);}}
