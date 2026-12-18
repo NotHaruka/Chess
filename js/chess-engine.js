@@ -114,7 +114,7 @@
         if (from===home&&!isAttacked(b,home,enemy,state.powers,state.powerUsed)) {
           const k=color+"K",q=color+"Q";
           if (state.castling[k]&&!b[home+1]&&!b[home+2]&&b[home+3]===color+"R"&&!isAttacked(b,home+1,enemy,state.powers,state.powerUsed)&&!isAttacked(b,home+2,enemy,state.powers,state.powerUsed)) add(home+2,{castle:"K"});
-          if (state.castling[q]&&!b[home-1]&&!b[home-2]&&!b[home-3]&&b[home-4]===color+"R"&&!isAttacked(b,home-1,enemy,state.powers,state.powerUsed)&&!isAttacked(b,home-2,enemy,state.powers)) add(home-2,{castle:"Q"});
+          if (state.castling[q]&&!b[home-1]&&!b[home-2]&&!b[home-3]&&b[home-4]===color+"R"&&!isAttacked(b,home-1,enemy,state.powers,state.powerUsed)&&!isAttacked(b,home-2,enemy,state.powers,state.powerUsed)) add(home-2,{castle:"Q"});
         }
       }
     } else {
