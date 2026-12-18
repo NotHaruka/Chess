@@ -151,9 +151,11 @@
     if (!finishClockMove(before.turn)) return;
     const after = R.makeMove(before, move);
     const san = notation(before, move, after);
+    $("move-announcer").textContent=(before.turn==="w"?"White":"Black")+" played "+san+".";
     moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore});
     states.push(after); lastMove = move; selected = null; targets = []; pendingPromotion = null;
     if (gameResult(after).over && clock) { clock.active=null; clock.lastStamp=null; }
+    if (moves.length===1) playSound("start");
     if (move.castle) playSound("castle");
     else if (move.promo) playSound("promotion");
     else playSound(after.captured ? "capture" : "move");
@@ -198,7 +200,7 @@
       const now=audioContext.currentTime;
       for (const [frequency,delay,duration,type] of (patterns[event]||patterns.move)) {
         const osc=audioContext.createOscillator(),gain=audioContext.createGain();
-        osc.type=type; osc.frequency.value=frequency;
+        osc.type=type; osc.frequency.value=frequency*(event==="move"||event==="capture"?(.97+Math.random()*.06):1);
         const start=now+delay;
         gain.gain.setValueAtTime(Math.max(.001,settings.volume*.07),start);
         gain.gain.exponentialRampToValueAtTime(.001,start+duration);
@@ -244,6 +246,11 @@
       if (matching.length) {
         if (matching[0].promo) { pendingPromotion = matching; render(); return; }
         movePiece(matching[0]); return;
+      }
+      if (!(state.board[index] && state.board[index][0]===state.turn)) {
+        const source=$("board").querySelector('[data-square="'+selected+'"]');
+        if (source) { source.classList.add("shake"); setTimeout(()=>source.classList.remove("shake"),260); }
+        playSound("invalid");
       }
     }
     if (state.board[index] && state.board[index][0] === state.turn && index !== selected) {
@@ -296,6 +303,7 @@
   function render() {
     document.body.dataset.fx=settings.fxLevel;
     const state = current(), result = gameResult(state), board = $("board");
+    document.body.classList.toggle("game-over",result.over);
     board.classList.toggle("flipped",flipped);
     board.innerHTML = "";
     const checkedKing = R.inCheck(state) ? state.board.indexOf(state.turn+"K") : -1;
@@ -308,7 +316,7 @@
       if (premoveSelection===index || (premove&&(premove.from===index||premove.to===index))) cls += " pre";
       if (premoveTargets.some(m=>m.to===index) || (premove&&premove.to===index)) cls += " pre-target";
       if (lastMove && (index===lastMove.from || index===lastMove.to)) cls += " last";
-      if (index===checkedKing) cls += " chk";
+      if (index===checkedKing) cls += " chk"+(result.over&&result.text.includes("Checkmate")?" toppled":"");
       if (targets.some(m=>m.to===index)) cls += piece || targets.some(m=>m.to===index&&m.enPassant) ? " cap" : " mv";
       square.className = cls; square.dataset.square = String(index);
       square.setAttribute("aria-label",R.squareName(index)+(piece?", "+(piece[0]==="w"?"white ":"black ")+NAMES[piece[1]]:", empty"));
