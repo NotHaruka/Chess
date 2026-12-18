@@ -139,7 +139,7 @@ console.log("Initial passive power movement regressions passed.");
 // Passive power-up regression coverage: capture protection, Long Bow, and king attacks.
 const powerCatalog=chess.POWER_CATALOG;
 assert.ok(powerCatalog && Object.values(powerCatalog).filter(power=>power.kind==="passive").length===15,"The catalog exposes all 15 passive powers");
-assert.equal(Object.keys(powerCatalog).length,27,"The catalog exposes passive, modifier, and first active powers");
+assert.equal(Object.keys(powerCatalog).length,30,"The catalog exposes passive, modifier, and first active powers");
 const phalanx=chess.fromFEN("7k/8/8/2p5/3PP3/8/8/4K3 b - - 0 1");
 phalanx.powers[35]="phalanx";
 assert.ok(!chess.legalMovesFrom(phalanx,26).some(m=>m.to===35),"Phalanx is protected by an adjacent friendly pawn");
@@ -319,3 +319,43 @@ assert.equal(afterResurrect.board[56],"wR","Resurrect returns the most recently 
 assert.deepEqual(afterResurrect.capturedPieces.w,["N","P"],"Resurrect removes the revived piece from the captured reserve");
 
 console.log("Remaining active ability regressions passed: Bulwark, Freeze, Reinforce, Rally, and Resurrect.");
+
+
+// Capture-triggered power regression checks.
+const trapState=chess.fromFEN("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1");
+trapState.powers[32]="booby-trap";
+const trapCapture=chess.legalMovesFrom(trapState,56).find(m=>m.to===32);
+assert.ok(trapCapture,"A non-king piece may capture a trapped piece");
+const afterTrap=chess.makeMove(trapState,trapCapture);
+assert.equal(afterTrap.board[32],null,"Booby Trap removes the capturing piece after capture");
+assert.ok(!afterTrap.board.includes("wR"),"The capturing rook is removed from the board");
+assert.deepEqual(afterTrap.capturedPieces.w,["P"],"The trapped pawn is recorded as captured");
+assert.deepEqual(afterTrap.capturedPieces.b,["R"],"The trap records the capturing rook as captured");
+const kingTrap=chess.fromFEN("4k3/8/8/8/8/8/3p4/4K3 w - - 0 1");
+kingTrap.powers[51]="booby-trap";
+assert.ok(!chess.legalMovesFrom(kingTrap,60).some(m=>m.to===51),"A king cannot capture a Booby Trap piece");
+
+const retaliateState=chess.fromFEN("4k3/8/8/8/r7/8/8/R3K3 w - - 0 1");
+retaliateState.powers[32]="retaliate";
+const retaliateCapture=chess.legalMovesFrom(retaliateState,56).find(m=>m.to===32);
+assert.ok(retaliateCapture,"Retaliate piece can be captured normally");
+const afterRetaliate=chess.makeMove(retaliateState,retaliateCapture);
+assert.equal(afterRetaliate.frozen[32],true,"Retaliate freezes the capturing piece");
+const blackRetaliateReply=chess.legalMoves(afterRetaliate).find(m=>m.from===4);
+assert.ok(blackRetaliateReply,"The opponent can make its reply");
+const afterRetaliateReply=chess.makeMove(afterRetaliate,blackRetaliateReply);
+assert.deepEqual(chess.legalMovesFrom(afterRetaliateReply,32),[],"The capturing piece cannot move on its owner's next turn");
+assert.equal(afterRetaliateReply.frozen[32],true,"Retaliate remains active until that turn is completed");
+
+const phoenixState=chess.fromFEN("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1");
+phoenixState.powers[32]="phoenix";phoenixState.origins[32]=8;
+const phoenixCapture=chess.legalMovesFrom(phoenixState,56).find(m=>m.to===32);
+assert.ok(phoenixCapture,"Phoenix piece can be captured");
+const afterPhoenix=chess.makeMove(phoenixState,phoenixCapture);
+assert.equal(afterPhoenix.board[8],"bP","Phoenix returns the pawn to its starting square");
+assert.equal(afterPhoenix.powers[8],"phoenix","Phoenix power remains attached after returning");
+assert.equal(afterPhoenix.powerUsed[8],true,"Phoenix cannot trigger a second time");
+assert.equal(afterPhoenix.board[32],"wR","The capturing piece still completes its move");
+assert.deepEqual(afterPhoenix.capturedPieces.w,[],"A returning Phoenix is not added to captured material");
+
+console.log("Capture-triggered regressions passed: Booby Trap, Retaliate, and Phoenix.");
