@@ -168,3 +168,20 @@ const castleMove=chess.legalMovesFrom(poweredCastle,60).find(m=>m.castle==="K");
 const afterPoweredCastle=chess.makeMove(poweredCastle,castleMove);
 assert.equal(afterPoweredCastle.powers[61],"ironclad","A powered rook keeps its power when castling");
 console.log("Passive power protection, Long Bow, Long Step, and powered castling regressions passed.");
+
+const poweredMinor=chess.fromFEN("7k/8/8/8/8/8/8/2B1K3 w - - 0 1");
+poweredMinor.powers[58]="sidewinder";
+assert.equal(chess.insufficientMaterial(poweredMinor.board,poweredMinor.powers),false,
+  "A remaining power means the position is not automatically declared dead");
+const sprinterThird=chess.fromFEN("7k/8/8/8/8/P7/8/4K3 w - - 0 1");
+sprinterThird.powers[40]="sprinter";
+const sprinterDouble=chess.legalMovesFrom(sprinterThird,40).find(m=>m.to===24);
+assert.ok(sprinterDouble&&sprinterDouble.doubleStep,"Sprinter can double-step from the third rank");
+assert.equal(chess.makeMove(sprinterThird,sprinterDouble).ep,32,"Sprinter double-step creates the en-passant target");
+const earlyBloom=chess.fromFEN("7k/8/P7/8/8/8/8/4K3 w - - 0 1");
+earlyBloom.powers[16]="early-bloom";
+assert.deepEqual(chess.legalMovesFrom(earlyBloom,16).filter(m=>m.to===8).map(m=>m.promo).sort(),["B","N","Q","R"],
+  "Early Bloom promotes on the seventh rank");
+const promotedPower=chess.makeMove(earlyBloom,chess.legalMovesFrom(earlyBloom,16).find(m=>m.to===8&&m.promo==="Q"));
+assert.equal(promotedPower.powers[8],null,"Promotion removes the pawn's power");
+console.log("Power-aware material, Sprinter en passant, and Early Bloom regression checks passed.");
