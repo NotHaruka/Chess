@@ -257,13 +257,13 @@ const afterTeleport=chess.makeMove(teleportState,teleportMove);
 assert.equal(afterTeleport.board[35],"wB","Teleport relocates the bishop");
 assert.equal(afterTeleport.powerUsed[35],true,"Teleport is marked spent");
 
-const disarmState=chess.fromFEN("4k3/8/8/8/8/8/3b4/1N2K3 w - - 0 1");
-disarmState.powers[51]="sidewinder";disarmState.powers[57]="disarm";
-const disarmMove=chess.legalMovesFrom(disarmState,57).find(m=>m.ability==="disarm"&&m.to===51);
+const disarmState=chess.fromFEN("4k3/8/8/8/8/b7/8/1N2K3 w - - 0 1");
+disarmState.powers[40]="sidewinder";disarmState.powers[57]="disarm";
+const disarmMove=chess.legalMovesFrom(disarmState,57).find(m=>m.ability==="disarm"&&m.to===40);
 assert.ok(disarmMove,"Disarm targets an enemy piece a knight's move away");
 const afterDisarm=chess.makeMove(disarmState,disarmMove);
-assert.equal(afterDisarm.board[51],"bB","Disarm does not capture its target");
-assert.equal(afterDisarm.powers[51],null,"Disarm permanently removes the target's power");
+assert.equal(afterDisarm.board[40],"bB","Disarm does not capture its target");
+assert.equal(afterDisarm.powers[40],null,"Disarm permanently removes the target's power");
 assert.equal(afterDisarm.powerUsed[57],true,"Disarm is marked spent");
 assert.equal(afterDisarm.turn,"b","Disarm consumes the full turn");
 
