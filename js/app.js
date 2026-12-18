@@ -25,6 +25,7 @@
   }
   function applySettings() {
     document.documentElement.dataset.theme = settings.theme === "system" ? "" : settings.theme;
+    document.documentElement.style.colorScheme = settings.theme === "system" ? "light dark" : settings.theme;
     document.documentElement.dataset.palette = settings.palette;
     document.body.dataset.pieceStyle = settings.pieceStyle;
     const swatches=$("palette-swatches"); if(swatches) swatches.innerHTML='<span></span><span></span><span></span>';
