@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
   const DEFAULT_SETTINGS = {
     mode:"cpu", side:"w", level:2, timeControl:"untimed", customMinutes:5, customIncrement:0,
-    flipMode:"follow", palette:"sage", volume:0.5, fxLevel:"subtle", theme:"system", premoveDelay:300
+    flipMode:"follow", palette:"sage", volume:0.5, fxLevel:"subtle", theme:"system", premoveDelay:300, pieceStyle:"outlined"
   };
   function loadSettings() {
     try {
@@ -26,12 +26,14 @@
   function applySettings() {
     document.documentElement.dataset.theme = settings.theme === "system" ? "" : settings.theme;
     document.documentElement.dataset.palette = settings.palette;
+    document.body.dataset.pieceStyle = settings.pieceStyle;
+    const swatches=$("palette-swatches"); if(swatches) swatches.innerHTML='<span></span><span></span><span></span>';
     $("mode").value = settings.mode; $("side").value = settings.side;
     $("level").value = String(settings.level); $("flipMode").value = settings.flipMode;
     $("timeControl").value = settings.timeControl; $("custom-minutes").value = settings.customMinutes;
     $("custom-increment").value = settings.customIncrement; $("custom-time").hidden = settings.timeControl !== "custom";
     $("palette").value = settings.palette; $("volume").value = settings.volume;
-    $("fxLevel").value = settings.fxLevel; $("theme").value = settings.theme; $("premoveDelay").value = String(settings.premoveDelay);
+    $("fxLevel").value = settings.fxLevel; $("theme").value = settings.theme; $("premoveDelay").value = String(settings.premoveDelay); $("pieceStyle").value=settings.pieceStyle;
     $("side").disabled = settings.mode !== "cpu";
     $("level").disabled = settings.mode !== "cpu";
   }
@@ -365,7 +367,7 @@
     for (const [id,key,convert] of [
       ["mode","mode",v=>v],["side","side",v=>v],["level","level",Number],["timeControl","timeControl",v=>v],
       ["flipMode","flipMode",v=>v],["palette","palette",v=>v],
-      ["volume","volume",Number],["fxLevel","fxLevel",v=>v],["theme","theme",v=>v],["premoveDelay","premoveDelay",Number]
+      ["volume","volume",Number],["fxLevel","fxLevel",v=>v],["theme","theme",v=>v],["premoveDelay","premoveDelay",Number],["pieceStyle","pieceStyle",v=>v]
     ]) $(id).addEventListener("change",event=>{
       settings[key]=convert(event.target.value); saveSettings(); applySettings();
       if (key==="mode"||key==="side"||key==="level"||key==="flipMode"||key==="timeControl") resetGame();
