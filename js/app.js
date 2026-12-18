@@ -56,11 +56,7 @@
     return Math.max(0,value);
   }
   function canStillMate(color) {
-    const pieces=current().board.map((p,i)=>p&&p[0]===color&&p[1]!=="K"?{p,i}:null).filter(Boolean);
-    if (!pieces.length) return false;
-    if (pieces.length===1 && ["B","N"].includes(pieces[0].p[1])) return false;
-    if (pieces.every(x=>x.p[1]==="B") && new Set(pieces.map(x=>((x.i>>3)+(x.i&7))%2)).size===1) return false;
-    return true;
+    return !R.insufficientMaterial(current().board);
   }
   function formatClock(ms) {
     const seconds=Math.ceil(ms/1000),minutes=Math.floor(seconds/60),rest=seconds%60;
