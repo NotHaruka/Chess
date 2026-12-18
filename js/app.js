@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
   const DEFAULT_SETTINGS = {
     mode:"cpu", side:"w", level:2, timeControl:"untimed", customMinutes:5, customIncrement:0,
-    flipMode:"follow", palette:"sage", volume:0.5, fxLevel:"subtle", theme:"system", premoveDelay:300, pieceStyle:"outlined"
+    flipMode:"follow", palette:"sage", volume:0.5, fxLevel:"subtle", theme:"system", premoveDelay:300, pieceStyle:"outlined", powerMode:false
   };
   function loadSettings() {
     try {
@@ -19,6 +19,8 @@
   let lastMove = null, flipped = false, thinking = false, gameId = 0, worker = null;
   let audioContext = null, clock = null, clockInterval = null, lastLowTick = -1, rotationLock = false;
   let premove = null, premoveSelection = null, premoveTargets = [], thinkingStarted = 0;
+  let drafting=false, draftSide="w", draftPass=false, draftSelectedSquare=null;
+  let draftAssignments=Array(64).fill(null), draftLoadouts={w:null,b:null};
 
   function saveSettings() {
     try { localStorage.setItem("chess-settings", JSON.stringify(settings)); } catch (_) {}
@@ -30,6 +32,7 @@
     document.body.dataset.pieceStyle = settings.pieceStyle;
     const swatches=$("palette-swatches"); if(swatches) swatches.innerHTML='<span></span><span></span><span></span>';
     $("mode").value = settings.mode; $("side").value = settings.side;
+    $("powerMode").checked = !!settings.powerMode;
     $("level").value = String(settings.level); $("flipMode").value = settings.flipMode;
     $("timeControl").value = settings.timeControl; $("custom-minutes").value = settings.customMinutes;
     $("custom-increment").value = settings.customIncrement; $("custom-time").hidden = settings.timeControl !== "custom";
@@ -52,7 +55,7 @@
   function cloneClock(value) { return ChessClock.clone(value); }
   function remainingTime(color) { return ChessClock.remaining(clock,color,performance.now()); }
   function canStillMate(color) {
-    return !R.insufficientMaterial(current().board);
+    return !R.insufficientMaterial(current().board,current().powers);
   }
   function formatClock(ms) {
     const seconds=Math.ceil(ms/1000),minutes=Math.floor(seconds/60),rest=seconds%60;
@@ -104,7 +107,7 @@
       ? {over:true,text:"Checkmate. "+(state.turn==="w"?"Black":"White")+" wins."}
       : {over:true,text:"Stalemate. The game is a draw."};
     if (state.halfmove >= 100) return {over:true,text:"Draw by the fifty-move rule."};
-    if (R.insufficientMaterial(state.board)) return {over:true,text:"Draw. Neither side has enough material to checkmate."};
+    if (R.insufficientMaterial(state.board,state.powers)) return {over:true,text:"Draw. Neither side has enough material to checkmate."};
     return {over:false,text:(check?"Check. ":"")+(state.turn==="w"?"White":"Black")+" to move."};
   }
   function notation(before, move, after) {
@@ -122,7 +125,9 @@
     if (worker) worker.postMessage({type:"cancel",id:gameId});
     states = [R.initialState()]; moves = []; selected = null; targets = []; lastMove = null; clock=newClock(); premove=null; premoveSelection=null; premoveTargets=[];
     flipped = settings.mode === "cpu" && settings.flipMode === "follow" && settings.side === "b";
-    render(); requestComputerMove();
+    drafting=false; draftPass=false; draftSelectedSquare=null; draftAssignments=Array(64).fill(null); draftLoadouts={w:null,b:null};
+    if(settings.powerMode) startPowerDraft();
+    else { render(); requestComputerMove(); }
   }
   function tryPremove() {
     if (!premove || settings.mode!=="cpu" || current().turn!==settings.side) return false;
@@ -250,6 +255,12 @@
   }
   function onSquare(index) {
     const state = current();
+    if(drafting){
+      if(draftPass)return;
+      const piece=state.board[index];
+      if(piece&&piece[0]===draftSide){draftSelectedSquare=index;render();}
+      return;
+    }
     if (settings.mode==="cpu" && !humanTurn() && !gameResult(state).over) {
       handlePremoveSquare(index,state); return;
     }
@@ -338,6 +349,77 @@
     }
     requestAnimationFrame(frame);
   }
+
+  function startPowerDraft(){
+    drafting=true;draftSide=settings.mode==="cpu"?settings.side:"w";draftPass=false;
+    draftSelectedSquare=null;draftAssignments=Array(64).fill(null);draftLoadouts={w:null,b:null};
+    render();
+  }
+  function randomLoadout(color){
+    const state=R.initialState(),result=Array(64).fill(null),counts={};
+    const candidates=[];
+    for(let i=0;i<64;i++)if(state.board[i]&&state.board[i][0]===color)candidates.push(i);
+    for(let n=0;n<4;n++){
+      const available=candidates.filter(sq=>!result[sq]);
+      if(!available.length)break;
+      const sq=available[Math.floor(Math.random()*available.length)],type=state.board[sq][1];
+      const choices=Object.entries(R.POWER_CATALOG).filter(([id,p])=>p.pieces.includes(type)&&(counts[id]||0)<2);
+      if(!choices.length)continue;
+      const [id]=choices[Math.floor(Math.random()*choices.length)];
+      result[sq]=id;counts[id]=(counts[id]||0)+1;
+    }
+    return result;
+  }
+  function completePowerDraft(){
+    draftLoadouts[draftSide]=draftAssignments.slice();
+    if(settings.mode==="two"&&draftSide==="w"){
+      draftSide="b";draftAssignments=Array(64).fill(null);draftSelectedSquare=null;draftPass=true;render();return;
+    }
+    if(settings.mode==="cpu"){
+      draftLoadouts[settings.side]=draftAssignments.slice();
+      draftLoadouts[R.opposite(settings.side)]=randomLoadout(R.opposite(settings.side));
+    }else draftLoadouts.b=draftAssignments.slice();
+    const combined=Array(64).fill(null);
+    for(const color of ["w","b"])if(draftLoadouts[color])for(let sq=0;sq<64;sq++)if(draftLoadouts[color][sq])combined[sq]=draftLoadouts[color][sq];
+    current().powers=combined;drafting=false;draftPass=false;draftSelectedSquare=null;
+    render();requestComputerMove();
+  }
+  function renderPowerDraft(){
+    const panel=$("power-draft");if(!panel)return;
+    panel.hidden=!drafting;
+    if(!drafting){panel.innerHTML="";return;}
+    panel.innerHTML="";
+    const heading=document.createElement("h3");heading.textContent=draftPass?"Pass the device":"Choose your power-ups";
+    panel.appendChild(heading);
+    if(draftPass){
+      const note=document.createElement("p");note.textContent="White's choices are hidden. Give the device to Black, then continue.";panel.appendChild(note);
+      const ready=document.createElement("button");ready.className="act";ready.textContent="I'm ready";ready.addEventListener("click",()=>{draftPass=false;render();});panel.appendChild(ready);return;
+    }
+    const count=draftAssignments.filter(Boolean).length;
+    const counter=document.createElement("p");counter.textContent=(draftSide==="w"?"White":"Black")+" · Powered pieces: "+count+" of 4";panel.appendChild(counter);
+    const help=document.createElement("p");help.textContent=draftSelectedSquare===null?"Select one of your pieces on the board.":"Choose a passive power for "+R.squareName(draftSelectedSquare)+".";panel.appendChild(help);
+    if(draftSelectedSquare!==null){
+      const type=current().board[draftSelectedSquare][1],catalog=Object.entries(R.POWER_CATALOG).filter(([,p])=>p.pieces.includes(type));
+      const list=document.createElement("div");list.className="power-options";
+      for(const [id,power] of catalog){
+        const button=document.createElement("button");button.type="button";button.className="power-option";
+        const copies=draftAssignments.filter(x=>x===id).length;
+        button.disabled=(count>=4&&!draftAssignments[draftSelectedSquare])||(copies>=2&&draftAssignments[draftSelectedSquare]!==id);
+        button.innerHTML="<strong>"+power.name+"</strong><small>"+power.rule+"</small><em>"+power.strength+" · "+power.kind+"</em>";
+        button.addEventListener("click",()=>{draftAssignments[draftSelectedSquare]=id;render();});
+        list.appendChild(button);
+      }
+      panel.appendChild(list);
+      if(draftAssignments[draftSelectedSquare]){
+        const remove=document.createElement("button");remove.className="act alt";remove.textContent="Remove power";remove.addEventListener("click",()=>{draftAssignments[draftSelectedSquare]=null;render();});panel.appendChild(remove);
+      }
+    }
+    const actions=document.createElement("div");actions.className="power-actions";
+    const random=document.createElement("button");random.className="act alt";random.textContent="Random";random.addEventListener("click",()=>{draftAssignments=randomLoadout(draftSide);render();});
+    const clear=document.createElement("button");clear.className="act alt";clear.textContent="Clear";clear.addEventListener("click",()=>{draftAssignments=Array(64).fill(null);render();});
+    const ready=document.createElement("button");ready.className="act";ready.textContent="Ready";ready.addEventListener("click",completePowerDraft);
+    actions.append(random,clear,ready);panel.appendChild(actions);
+  }
   function render() {
     document.body.dataset.fx=settings.fxLevel;
     const state = current(), result = gameResult(state), board = $("board");
@@ -351,6 +433,7 @@
       square.type = "button";
       let cls = "sq"+((row+col)%2?" d":"");
       if (index===selected) cls += " sel";
+      if (drafting && draftSelectedSquare===index) cls += " draft-sel";
       if (premoveSelection===index || (premove&&(premove.from===index||premove.to===index))) cls += " pre";
       if (premoveTargets.some(m=>m.to===index) || (premove&&premove.to===index)) cls += " pre-target";
       if (lastMove && (index===lastMove.from || index===lastMove.to)) cls += " last";
@@ -360,6 +443,8 @@
       square.setAttribute("aria-label",R.squareName(index)+(piece?", "+(piece[0]==="w"?"white ":"black ")+NAMES[piece[1]]:", empty"));
       if (piece) {
         const span=document.createElement("span"); span.className="pc "+piece[0]; span.textContent=GLYPHS[piece[1]]; square.appendChild(span);
+        const power=(state.powers||[])[index];
+        if(power){const badge=document.createElement("span");badge.className="power-badge";badge.textContent=R.POWER_CATALOG[power]?.name?.slice(0,2)||"★";square.appendChild(badge);}
       }
       if (col===0) { const coord=document.createElement("span"); coord.className="coord r"; coord.textContent=8-row; square.appendChild(coord); }
       if (row===7) { const coord=document.createElement("span"); coord.className="coord f"; coord.textContent="abcdefgh"[col]; square.appendChild(coord); }
@@ -376,7 +461,7 @@
       arrow.style.display="block";arrow.style.left=x1+"px";arrow.style.top=y1+"px";
       arrow.style.width=Math.hypot(x2-x1,y2-y1)+"px";arrow.style.transform="rotate("+Math.atan2(y2-y1,x2-x1)+"rad)";
     } else if (arrow) arrow.style.display="none";
-    $("status").textContent = thinking ? "Computer is thinking…" : result.text;
+    $("status").textContent = drafting ? (draftPass ? "Pass the device to the other player." : "Choose power-ups for "+(draftSide==="w"?"White":"Black")+".") : thinking ? "Computer is thinking…" : result.text;
     $("status").className = result.over ? "over" : "";
     const promo=$("promo"), promoRow=$("promoRow");
     if (pendingPromotion) {
@@ -399,6 +484,7 @@
     }
     list.scrollTop=list.scrollHeight; $("undo").disabled=!moves.length||thinking;
     renderClocks();
+    renderPowerDraft();
   }
   function undo() {
     if (!moves.length || thinking) return;
@@ -421,6 +507,7 @@
     $("custom-minutes").addEventListener("change",event=>{settings.customMinutes=Math.max(1,Math.min(180,Number(event.target.value)||5));saveSettings();resetGame();});
     $("custom-increment").addEventListener("change",event=>{settings.customIncrement=Math.max(0,Math.min(60,Number(event.target.value)||0));saveSettings();resetGame();});
     $("reset-settings").addEventListener("click",()=>{settings={...DEFAULT_SETTINGS};saveSettings();applySettings();resetGame();});
+    $("powerMode").addEventListener("change",event=>{settings.powerMode=event.target.checked;saveSettings();resetGame();});
     $("board").addEventListener("contextmenu",event=>{event.preventDefault();premove=null;premoveSelection=null;premoveTargets=[];render();});
     document.addEventListener("keydown",event=>{if(event.key==="Escape"&&(premove||premoveSelection!==null)){premove=null;premoveSelection=null;premoveTargets=[];render();}});
     $("undo").addEventListener("click",undo);

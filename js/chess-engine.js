@@ -17,7 +17,7 @@
       board[c] = "b"+back[c]; board[8+c] = "bP";
       board[48+c] = "wP"; board[56+c] = "w"+back[c];
     }
-    return { board, powers:Array(64).fill(null), turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
+    return { board, powers:Array(64).fill(null), powerUsed:Array(64).fill(false), turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
   }
   function fromFEN(fen) {
     const [placement,turn,rights,ep,half,full] = fen.trim().split(/\s+/);
@@ -29,11 +29,11 @@
         else { board[r*8+c] = (ch===ch.toUpperCase()?"w":"b")+ch.toUpperCase(); c++; }
       }
     });
-    return {board,powers:Array(64).fill(null),turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
+    return {board,powers:Array(64).fill(null),powerUsed:Array(64).fill(false),turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
   }
   function kingSquare(board,color) { return board.indexOf(color+"K"); }
 
-  function isAttacked(board,sq,by,powers=[]) {
+  function isAttacked(board,sq,by,powers=[],powerUsed=[]) {
     if (sq < 0) return false;
     const r=sq>>3,c=sq&7, pawnRow=r+(by==="w"?1:-1);
     for (const dc of [-1,1]) if (inside(pawnRow,c+dc)&&board[pawnRow*8+c+dc]===by+"P") return true;
@@ -57,9 +57,26 @@
       if(power==="sidewinder"&&type==="B"&&Math.abs(dr)+Math.abs(dc)===1)return true;
       if(power==="cornerstone"&&type==="R"&&Math.abs(dr)===1&&Math.abs(dc)===1)return true;
       if(power==="camel-leap"&&type==="N"&&[[3,1],[1,3]].some(([a,b])=>Math.abs(dr)===a&&Math.abs(dc)===b))return true;
-      if(power==="long-step"&&type==="K"&&Math.max(Math.abs(dr),Math.abs(dc))===2&&Math.abs(dr)<=2&&Math.abs(dc)<=2){
+      if(power==="long-step"&&type==="K"&&[0,2].includes(Math.abs(dr))&&[0,2].includes(Math.abs(dc))&&(dr!==0||dc!==0)){
         const mr=fr+Math.sign(dr),mc=fc+Math.sign(dc);
         if(!board[mr*8+mc])return true;
+      }
+      if((power==="phase"||power==="vault")&&!(powerUsed||[])[from]&&(type==="R"||type==="B")){
+        const aligned=type==="R"?(dr===0||dc===0):(Math.abs(dr)===Math.abs(dc));
+        if(aligned&&(dr!==0||dc!==0)){
+          const sr=Math.sign(dr),sc=Math.sign(dc);let rr=fr+sr,cc=fc+sc,crossed=false,clear=true;
+          while(rr!==(sq>>3)||cc!==(sq&7)){
+            const blocker=board[rr*8+cc];
+            if(blocker){if(!crossed&&(power==="vault"||blocker[0]===by))crossed=true;else{clear=false;break;}}
+            rr+=sr;cc+=sc;
+          }
+          if(clear&&crossed)return true;
+        }
+      }
+      if(power==="long-bow"&&type==="B"&&Math.abs(dr)===Math.abs(dc)&&dr!==0){
+        const stepR=Math.sign(dr),stepC=Math.sign(dc);let rr=fr+stepR,cc=fc+stepC,clear=true;
+        while(rr!==(sq>>3)&&cc!==(sq&7)){const blocker=board[rr*8+cc];if(blocker&&!(blocker[0]!==by&&blocker[1]==="P")){clear=false;break;}rr+=stepR;cc+=stepC;}
+        if(clear)return true;
       }
       if(power==="sidestep"&&type==="P"&&dr===0&&Math.abs(dc)===1)return true;
       if(power==="backstabber"&&type==="P"&&dr===(by==="w"?1:-1)&&Math.abs(dc)===1)return true;
@@ -69,6 +86,7 @@
   function pseudoMoves(state,from) {
     const b=state.board,p=b[from]; if (!p) return [];
     const color=p[0],type=p[1],r=from>>3,c=from&7,out=[];
+    const power=(state.powers||[])[from];
     const add=(to,extra={})=>out.push({from,to,...extra});
     if (type==="P") {
       const d=color==="w"?-1:1, nr=r+d;
@@ -93,10 +111,10 @@
       }
       if (type==="K") {
         const home=color==="w"?60:4,enemy=opposite(color);
-        if (from===home&&!isAttacked(b,home,enemy,state.powers)) {
+        if (from===home&&!isAttacked(b,home,enemy,state.powers,state.powerUsed)) {
           const k=color+"K",q=color+"Q";
-          if (state.castling[k]&&!b[home+1]&&!b[home+2]&&b[home+3]===color+"R"&&!isAttacked(b,home+1,enemy,state.powers)&&!isAttacked(b,home+2,enemy,state.powers)) add(home+2,{castle:"K"});
-          if (state.castling[q]&&!b[home-1]&&!b[home-2]&&!b[home-3]&&b[home-4]===color+"R"&&!isAttacked(b,home-1,enemy,state.powers)&&!isAttacked(b,home-2,enemy,state.powers)) add(home-2,{castle:"Q"});
+          if (state.castling[k]&&!b[home+1]&&!b[home+2]&&b[home+3]===color+"R"&&!isAttacked(b,home+1,enemy,state.powers,state.powerUsed)&&!isAttacked(b,home+2,enemy,state.powers,state.powerUsed)) add(home+2,{castle:"K"});
+          if (state.castling[q]&&!b[home-1]&&!b[home-2]&&!b[home-3]&&b[home-4]===color+"R"&&!isAttacked(b,home-1,enemy,state.powers,state.powerUsed)&&!isAttacked(b,home-2,enemy,state.powers,state.powerUsed)) add(home-2,{castle:"Q"});
         }
       }
     } else {
@@ -109,9 +127,35 @@
           add(to); rr+=dr; cc+=dc;
         }
       }
+      if((state.powers||[])[from]==="long-bow"&&type==="B"){
+        for(const [dr,dc] of BISHOP){let rr=r+dr,cc=c+dc;
+          while(inside(rr,cc)){const to=rr*8+cc,block=b[to];
+            if(!block){if(!out.some(m=>m.to===to))add(to,{powerMove:true});}
+            else if(block[0]!==color&&block[1]==="P"){if(!out.some(m=>m.to===to))add(to,{powerMove:true});}
+            else {if(block[0]!==color&&!out.some(m=>m.to===to))add(to,{powerMove:true});break;}
+            if(block&&block[1]!=="P")break;
+            rr+=dr;cc+=dc;
+          }
+        }
+      }
+    }
+
+    // Phase and Vault are one-use slide modifiers; the crossed piece is never captured.
+    const used=(state.powerUsed||[])[from]===true;
+    if(!used&&(power==="phase"||power==="vault")&&(type==="R"||type==="B")){
+      const dirs=type==="R"?ROOK:type==="B"?BISHOP:ROOK.concat(BISHOP);
+      for(const [dr,dc] of dirs){
+        let rr=r+dr,cc=c+dc,crossed=false;
+        while(inside(rr,cc)){
+          const to=rr*8+cc,block=b[to];
+          if(!block){if(crossed)add(to,{powerUse:true,via:crossed});rr+=dr;cc+=dc;continue;}
+          if(!crossed&&(power==="vault"||block[0]===color)){crossed=to;rr+=dr;cc+=dc;continue;}
+          if(block[0]!==color&&crossed)add(to,{powerUse:true,via:crossed});
+          break;
+        }
+      }
     }
     // Passive power-up movement additions; all moves still pass through king-safety validation.
-    const power=(state.powers||[])[from];
     const addPower=to=>{if(inside(to>>3,to&7)&&(!b[to]||b[to][0]!==color))add(to,{powerMove:true});};
     if(power==="sidestep"&&type==="P")for(const dc of [-1,1])if(inside(r,c+dc)&&!b[r*8+c+dc])addPower(r*8+c+dc);
     if(power==="backstabber"&&type==="P")for(const dc of [-1,1]){const rr=r+(color==="w"?1:-1),cc=c+dc;if(inside(rr,cc)){const to=rr*8+cc;if(b[to]&&b[to][0]!==color)addPower(to);}}
@@ -126,24 +170,44 @@
   function makeMove(state,move) {
     const board=state.board.slice(),piece=board[move.from],color=piece[0];
     const powers=(state.powers||Array(64).fill(null)).slice();
+    const powerUsed=(state.powerUsed||Array(64).fill(false)).slice();
     let captured=board[move.to];
     board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
-    powers[move.to]=move.promo?null:powers[move.from]; powers[move.from]=null;
-    if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; }
-    if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; }
-    if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; }
+    powers[move.to]=move.promo?null:powers[move.from]; powerUsed[move.to]=move.promo?false:(powerUsed[move.from]||!!move.powerUse); powers[move.from]=null; powerUsed[move.from]=false;
+    if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; powers[capSq]=null;powerUsed[capSq]=false; }
+    if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; powers[move.to-1]=powers[move.to+1]; powerUsed[move.to-1]=powerUsed[move.to+1]; powers[move.to+1]=null;powerUsed[move.to+1]=false; }
+    if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; powers[move.to+1]=powers[move.to-2]; powerUsed[move.to+1]=powerUsed[move.to-2]; powers[move.to-2]=null;powerUsed[move.to-2]=false; }
     const castling={...state.castling};
     if (piece[1]==="K") { castling[color+"K"]=false; castling[color+"Q"]=false; }
     const rookRights={56:"wQ",63:"wK",0:"bQ",7:"bK"};
     if (rookRights[move.from]) castling[rookRights[move.from]]=false;
     if (rookRights[move.to]) castling[rookRights[move.to]]=false;
-    return {board,powers,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
+    return {board,powers,powerUsed,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
+  }
+  function canBeCaptured(state,target,attacker) {
+    const victim=state.board[target]; if(!victim||!attacker)return true;
+    const power=(state.powers||[])[target],type=victim[1],color=victim[0],ar=attacker[1];
+    if(power==="steady-hooves"&&type==="N"&&ar==="P")return false;
+    if(power==="ironclad"&&type==="R"&&(ar==="N"||ar==="B"))return false;
+    if(power==="regent"&&type==="Q"&&ar==="P")return false;
+    if(power==="phalanx"&&type==="P"){
+      const row=target>>3,col=target&7;
+      if([col-1,col+1].some(c=>c>=0&&c<8&&state.board[row*8+c]===color+"P"))return false;
+    }
+    if(ar==="P"){
+      for(let sq=0;sq<64;sq++)if(state.board[sq]===color+"K"&&(state.powers||[])[sq]==="bodyguard"){
+        if(Math.max(Math.abs((sq>>3)-(target>>3)),Math.abs((sq&7)-(target&7)))===1)return false;
+      }
+    }
+    return true;
   }
   function legalMovesFrom(state,from) {
     const piece=state.board[from]; if (!piece) return [];
     return pseudoMoves(state,from).filter(m=>{
+      const capturedSquare=m.enPassant?m.to+(piece[0]==="w"?8:-8):m.to;
+      if(state.board[capturedSquare]&&!canBeCaptured(state,capturedSquare,piece))return false;
       const next=makeMove(state,m);
-      return !isAttacked(next.board,kingSquare(next.board,piece[0]),opposite(piece[0]),next.powers);
+      return !isAttacked(next.board,kingSquare(next.board,piece[0]),opposite(piece[0]),next.powers,next.powerUsed);
     });
   }
   function legalMoves(state) {
@@ -151,7 +215,7 @@
     for (let i=0;i<64;i++) if (state.board[i]&&state.board[i][0]===state.turn) out.push(...legalMovesFrom(state,i));
     return out;
   }
-  function inCheck(state,color=state.turn) { return isAttacked(state.board,kingSquare(state.board,color),opposite(color),state.powers); }
+  function inCheck(state,color=state.turn) { return isAttacked(state.board,kingSquare(state.board,color),opposite(color),state.powers,state.powerUsed); }
   function perft(state,depth) {
     if (depth===0) return 1;
     const moves=legalMoves(state);
@@ -160,7 +224,8 @@
     for (const m of moves) nodes+=perft(makeMove(state,m),depth-1);
     return nodes;
   }
-  function insufficientMaterial(board) {
+  function insufficientMaterial(board,powers=[]) {
+    if((powers||[]).some(Boolean))return false;
     const pieces=board.map((p,i)=>p?{p,i}:null).filter(x=>x&&x.p[1]!=="K");
     if (!pieces.length) return true;
     if (pieces.some(x=>["P","R","Q"].includes(x.p[1]))) return false;
@@ -235,5 +300,24 @@
     const actualKiwi=expectedKiwi.map((_,i)=>perft(kiwi,i+1));
     return {passed:actualStart.every((n,i)=>n===expectedStart[i])&&actualKiwi.every((n,i)=>n===expectedKiwi[i]),start:{expected:expectedStart,actual:actualStart},kiwipete:{expected:expectedKiwi,actual:actualKiwi}};
   }
-  root.ChessRules={initialState,fromFEN,squareName,opposite,isAttacked,pseudoMoves,makeMove,legalMovesFrom,legalMoves,inCheck,perft,insufficientMaterial,searchBest,selfTest};
+  const POWER_CATALOG = {
+    sprinter:{name:"Sprinter",pieces:["P"],kind:"passive",strength:"mild",rule:"May double-step from its starting rank or one rank ahead."},
+    sidestep:{name:"Sidestep",pieces:["P"],kind:"passive",strength:"mild",rule:"May move one square sideways into an empty square."},
+    backstabber:{name:"Backstabber",pieces:["P"],kind:"passive",strength:"medium",rule:"May capture diagonally backward."},
+    squire:{name:"Squire",pieces:["N"],kind:"passive",strength:"medium",rule:"May also move one square orthogonally."},
+    sidewinder:{name:"Sidewinder",pieces:["B"],kind:"passive",strength:"medium",rule:"May also move one square orthogonally."},
+    cornerstone:{name:"Cornerstone",pieces:["R"],kind:"passive",strength:"medium",rule:"May also move one square diagonally."},
+    "camel-leap":{name:"Camel Leap",pieces:["N"],kind:"passive",strength:"medium",rule:"May also jump three squares by one."},
+    "long-bow":{name:"Long Bow",pieces:["B"],kind:"passive",strength:"medium",rule:"May slide through enemy pawns."},
+    "early-bloom":{name:"Early Bloom",pieces:["P"],kind:"passive",strength:"medium",rule:"Promotes one rank early."},
+    "long-step":{name:"Long Step",pieces:["K"],kind:"passive",strength:"strong",rule:"May move two squares in a straight or diagonal direction."},
+    phase:{name:"Phase",pieces:["R","B"],kind:"move-modifier",strength:"medium",rule:"Once per game, slide through exactly one friendly piece."},
+    vault:{name:"Vault",pieces:["R","B"],kind:"move-modifier",strength:"medium",rule:"Once per game, slide over exactly one piece of either color."},
+    phalanx:{name:"Phalanx",pieces:["P"],kind:"passive",strength:"medium",rule:"Cannot be captured while beside a friendly pawn."},
+    "steady-hooves":{name:"Steady Hooves",pieces:["N"],kind:"passive",strength:"mild",rule:"Cannot be captured by pawns."},
+    ironclad:{name:"Ironclad",pieces:["R"],kind:"passive",strength:"medium",rule:"Cannot be captured by knights or bishops."},
+    regent:{name:"Regent",pieces:["Q"],kind:"passive",strength:"mild",rule:"Cannot be captured by pawns."},
+    bodyguard:{name:"Bodyguard",pieces:["K"],kind:"passive",strength:"medium",rule:"Protects adjacent friendly pieces from pawn captures."}
+  };
+  root.ChessRules={initialState,fromFEN,squareName,opposite,isAttacked,pseudoMoves,makeMove,legalMovesFrom,legalMoves,inCheck,perft,insufficientMaterial,searchBest,selfTest,canBeCaptured,POWER_CATALOG};
 })(typeof self!=="undefined"?self:(typeof window!=="undefined"?window:globalThis));

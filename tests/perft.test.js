@@ -134,3 +134,85 @@ const poweredPawn=chess.fromFEN("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"); poweredPawn.
 assert.ok(chess.legalMovesFrom(poweredPawn,52).some(m=>m.to===51),"Sidestep pawn can move sideways into an empty square");
 
 console.log("Initial passive power movement regressions passed.");
+
+
+// Passive power-up regression coverage: capture protection, Long Bow, and king attacks.
+const powerCatalog=chess.POWER_CATALOG;
+assert.ok(powerCatalog && Object.values(powerCatalog).filter(power=>power.kind==="passive").length===15,"The catalog exposes all 15 passive powers");
+assert.equal(Object.keys(powerCatalog).length,17,"The catalog also exposes Phase and Vault modifiers");
+const phalanx=chess.fromFEN("7k/8/8/2p5/3PP3/8/8/4K3 b - - 0 1");
+phalanx.powers[35]="phalanx";
+assert.ok(!chess.legalMovesFrom(phalanx,26).some(m=>m.to===35),"Phalanx is protected by an adjacent friendly pawn");
+const hooves=chess.fromFEN("7k/8/8/2p5/3N4/8/8/4K3 b - - 0 1");
+hooves.powers[35]="steady-hooves";
+assert.ok(!chess.legalMovesFrom(hooves,26).some(m=>m.to===35),"Steady Hooves blocks pawn captures");
+const ironclad=chess.fromFEN("7k/8/8/1n6/3R4/8/8/4K3 b - - 0 1");
+ironclad.powers[35]="ironclad";
+assert.ok(!chess.legalMovesFrom(ironclad,25).some(m=>m.to===35),"Ironclad blocks knight captures");
+const regent=chess.fromFEN("7k/8/8/2p5/3Q4/8/8/4K3 b - - 0 1");
+regent.powers[35]="regent";
+assert.ok(!chess.legalMovesFrom(regent,26).some(m=>m.to===35),"Regent blocks pawn captures");
+const bodyguard=chess.fromFEN("7k/8/8/2p5/3RK3/8/8/8 b - - 0 1".replace(" ",""));
+bodyguard.powers[36]="bodyguard";
+assert.ok(!chess.legalMovesFrom(bodyguard,26).some(m=>m.to===35),"Bodyguard protects adjacent friendly pieces from pawn captures");
+const longBow=chess.fromFEN("7k/8/8/8/4p3/2p5/8/B3K3 w - - 0 1");
+longBow.powers[56]="long-bow";
+assert.ok(chess.legalMovesFrom(longBow,56).some(m=>m.to===28),"Long Bow can slide through an enemy pawn");
+assert.equal(chess.isAttacked(longBow.board,28,"w",longBow.powers),true,"Long Bow attacks through enemy pawns");
+const longStepAttack=chess.fromFEN("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+longStepAttack.powers[60]="long-step";
+assert.equal(chess.isAttacked(longStepAttack.board,45,"w",longStepAttack.powers),false,"Long Step does not gain unintended 2-by-1 attacks");
+assert.equal(chess.isAttacked(longStepAttack.board,62,"w",longStepAttack.powers),true,"Long Step attacks a clear two-square straight destination");
+const poweredCastle=chess.fromFEN("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+poweredCastle.powers[63]="ironclad";
+const castleMove=chess.legalMovesFrom(poweredCastle,60).find(m=>m.castle==="K");
+const afterPoweredCastle=chess.makeMove(poweredCastle,castleMove);
+assert.equal(afterPoweredCastle.powers[61],"ironclad","A powered rook keeps its power when castling");
+console.log("Passive power protection, Long Bow, Long Step, and powered castling regressions passed.");
+
+const poweredMinor=chess.fromFEN("7k/8/8/8/8/8/8/2B1K3 w - - 0 1");
+poweredMinor.powers[58]="sidewinder";
+assert.equal(chess.insufficientMaterial(poweredMinor.board,poweredMinor.powers),false,
+  "A remaining power means the position is not automatically declared dead");
+const sprinterThird=chess.fromFEN("7k/8/8/8/8/P7/8/4K3 w - - 0 1");
+sprinterThird.powers[40]="sprinter";
+const sprinterDouble=chess.legalMovesFrom(sprinterThird,40).find(m=>m.to===24);
+assert.ok(sprinterDouble&&sprinterDouble.doubleStep,"Sprinter can double-step from the third rank");
+assert.equal(chess.makeMove(sprinterThird,sprinterDouble).ep,32,"Sprinter double-step creates the en-passant target");
+const earlyBloom=chess.fromFEN("7k/8/P7/8/8/8/8/4K3 w - - 0 1");
+earlyBloom.powers[16]="early-bloom";
+assert.deepEqual(chess.legalMovesFrom(earlyBloom,16).filter(m=>m.to===8).map(m=>m.promo).sort(),["B","N","Q","R"],
+  "Early Bloom promotes on the seventh rank");
+const promotedPower=chess.makeMove(earlyBloom,chess.legalMovesFrom(earlyBloom,16).find(m=>m.to===8&&m.promo==="Q"));
+assert.equal(promotedPower.powers[8],null,"Promotion removes the pawn's power");
+console.log("Power-aware material, Sprinter en passant, and Early Bloom regression checks passed.");
+
+const phaseState=chess.fromFEN("7k/8/8/8/8/P7/8/R3K3 w - - 0 1");
+phaseState.powers[56]="phase";
+const phaseMove=chess.legalMovesFrom(phaseState,56).find(m=>m.to===32&&m.powerUse);
+assert.ok(phaseMove,"Phase can slide through one friendly blocker");
+const afterPhase=chess.makeMove(phaseState,phaseMove);
+assert.equal(afterPhase.board[40],"wP","Phase does not capture or move the crossed friendly piece");
+assert.equal(afterPhase.powerUsed[32],true,"Phase is marked spent after use");
+assert.equal(afterPhase.powers[32],"phase","Phase remains attached to its rook");
+const vaultState=chess.fromFEN("7k/8/8/8/8/n7/8/R3K3 w - - 0 1");
+vaultState.powers[56]="vault";
+const vaultMove=chess.legalMovesFrom(vaultState,56).find(m=>m.to===32&&m.powerUse);
+assert.ok(vaultMove,"Vault can slide over one enemy blocker");
+const afterVault=chess.makeMove(vaultState,vaultMove);
+assert.equal(afterVault.board[40],"bN","Vault leaves the crossed enemy piece in place");
+assert.equal(afterVault.powerUsed[32],true,"Vault is marked spent after use");
+console.log("Phase and Vault modifier regression checks passed.");
+
+const phaseAttack=chess.fromFEN("k7/8/8/8/8/P7/8/R3K3 w - - 0 1");
+phaseAttack.powers[56]="phase";
+assert.equal(chess.isAttacked(phaseAttack.board,0,"w",phaseAttack.powers,phaseAttack.powerUsed),true,
+  "An unused Phase rook attacks through one friendly blocker");
+phaseAttack.powerUsed[56]=true;
+assert.equal(chess.isAttacked(phaseAttack.board,0,"w",phaseAttack.powers,phaseAttack.powerUsed),false,
+  "A spent Phase cannot attack through the blocker again");
+const vaultAttack=chess.fromFEN("k7/8/8/8/8/n7/8/R3K3 w - - 0 1");
+vaultAttack.powers[56]="vault";
+assert.equal(chess.isAttacked(vaultAttack.board,0,"w",vaultAttack.powers,vaultAttack.powerUsed),true,
+  "Vault attacks through one enemy blocker");
+console.log("Phase and Vault king-safety regression checks passed.");

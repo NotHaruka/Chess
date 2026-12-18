@@ -124,3 +124,19 @@ body[data-piece-style="solid"] .pc{-webkit-text-stroke:0;text-shadow:0 1px 1px r
 :root[data-palette="colorblind"]{--bg:#eef3f7;--ink:#183044;--muted:#536b7d;--panel:#dce7ef;--line:#b8cad7}
 :root[data-theme="dark"]{--bg:#172125;--ink:#e6ecea;--muted:#93a6a4;--panel:#1f2c31;--line:#2e4046}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#172125;--ink:#e6ecea;--muted:#93a6a4;--panel:#1f2c31;--line:#2e4046}}
+
+
+/* Power-Up Chess draft and in-game piece markers */
+.power-draft{display:grid;gap:10px;padding:12px;border:1px solid var(--line);background:var(--panel);border-radius:4px}
+.power-draft[hidden]{display:none}
+.power-draft h3,.power-draft p{margin:0}
+.power-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:280px;overflow:auto}
+.power-option{display:grid;gap:4px;text-align:left;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:inherit;cursor:pointer}
+.power-option strong{font-size:.9rem}
+.power-option small{font-size:.78rem;line-height:1.3}
+.power-option em{font-size:.7rem;color:var(--muted);font-style:normal;text-transform:capitalize}
+.power-option:disabled{opacity:.4;cursor:not-allowed}
+.power-actions{display:flex;gap:7px;flex-wrap:wrap}
+.sq.draft-sel{box-shadow:inset 0 0 0 4px #a879df}
+.power-badge{position:absolute;right:3px;top:3px;z-index:4;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#a879df;color:white;font:700 9px/1 system-ui,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+@media(max-width:420px){.power-options{grid-template-columns:1fr}.power-draft{padding:9px}}
