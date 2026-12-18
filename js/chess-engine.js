@@ -140,6 +140,26 @@
       }
     }
 
+    // Active abilities are special moves and still pass through king-safety validation.
+    const activeUsed=(state.powerUsed||[])[from]===true;
+    if(!activeUsed&&power==="swap"&&type==="N"){
+      for(let to=0;to<64;to++)if(b[to]&&b[to][0]===color&&b[to][1]!=="K")out.push({from,to,ability:"swap"});
+    }
+    if(!activeUsed&&power==="escape-hatch"&&type==="K"){
+      for(const [dr,dc] of KNIGHT){const rr=r+dr,cc=c+dc;if(inside(rr,cc)){const to=rr*8+cc;if(!b[to]||b[to][0]!==color)out.push({from,to,ability:"escape-hatch"});}}
+    }
+    if(!activeUsed&&power==="retreat"&&type!=="K"){
+      const homeRow=color==="w"?7:0;
+      const startFile=type==="P"?c:({R:[0,7],N:[1,6],B:[2,5],Q:[3]}[type]||[]).find(file=>file===c);
+      if(startFile!==undefined){const to=homeRow*8+startFile;if(to!==from&&!b[to])out.push({from,to,ability:"retreat"});}
+    }
+    if(!activeUsed&&power==="teleport"&&(type==="B"||type==="N")){
+      for(let to=0;to<64;to++)if(!b[to]&&((color==="w"&&(to>>3)>=4)||(color==="b"&&(to>>3)<=3)))out.push({from,to,ability:"teleport"});
+    }
+    if(!activeUsed&&power==="disarm"&&type==="N"){
+      for(const [dr,dc] of KNIGHT){const rr=r+dr,cc=c+dc;if(inside(rr,cc)){const to=rr*8+cc;if(b[to]&&b[to][0]!==color)out.push({from,to,ability:"disarm"});}}
+    }
+
     // Phase and Vault are one-use slide modifiers; the crossed piece is never captured.
     const used=(state.powerUsed||[])[from]===true;
     if(!used&&(power==="phase"||power==="vault")&&(type==="R"||type==="B")){
@@ -171,9 +191,20 @@
     const board=state.board.slice(),piece=board[move.from],color=piece[0];
     const powers=(state.powers||Array(64).fill(null)).slice();
     const powerUsed=(state.powerUsed||Array(64).fill(false)).slice();
+    if(move.ability==="swap"){
+      const target=board[move.to],targetPower=powers[move.to],targetUsed=powerUsed[move.to];
+      board[move.to]=piece;board[move.from]=target;
+      powers[move.to]=powers[move.from];powers[move.from]=targetPower;
+      powerUsed[move.to]=true;powerUsed[move.from]=targetUsed;
+      return {...state,board,powers,powerUsed,turn:opposite(color),ep:-1,halfmove:state.halfmove+1,captured:null};
+    }
+    if(move.ability==="disarm"){
+      powers[move.to]=null;powerUsed[move.from]=true;
+      return {...state,board,powers,powerUsed,turn:opposite(color),ep:-1,halfmove:state.halfmove+1,captured:null};
+    }
     let captured=board[move.to];
     board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
-    powers[move.to]=move.promo?null:powers[move.from]; powerUsed[move.to]=move.promo?false:(powerUsed[move.from]||!!move.powerUse); powers[move.from]=null; powerUsed[move.from]=false;
+    powers[move.to]=move.promo?null:powers[move.from]; powerUsed[move.to]=move.promo?false:(powerUsed[move.from]||!!move.powerUse||!!move.ability); powers[move.from]=null; powerUsed[move.from]=false;
     if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; powers[capSq]=null;powerUsed[capSq]=false; }
     if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; powers[move.to-1]=powers[move.to+1]; powerUsed[move.to-1]=powerUsed[move.to+1]; powers[move.to+1]=null;powerUsed[move.to+1]=false; }
     if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; powers[move.to+1]=powers[move.to-2]; powerUsed[move.to+1]=powerUsed[move.to-2]; powers[move.to-2]=null;powerUsed[move.to-2]=false; }
@@ -205,7 +236,7 @@
     const piece=state.board[from]; if (!piece) return [];
     return pseudoMoves(state,from).filter(m=>{
       const capturedSquare=m.enPassant?m.to+(piece[0]==="w"?8:-8):m.to;
-      if(state.board[capturedSquare]&&!canBeCaptured(state,capturedSquare,piece))return false;
+      if(state.board[capturedSquare]&&!m.ability&&!canBeCaptured(state,capturedSquare,piece))return false;
       const next=makeMove(state,m);
       return !isAttacked(next.board,kingSquare(next.board,piece[0]),opposite(piece[0]),next.powers,next.powerUsed);
     });
@@ -317,7 +348,12 @@
     "steady-hooves":{name:"Steady Hooves",pieces:["N"],kind:"passive",strength:"mild",rule:"Cannot be captured by pawns."},
     ironclad:{name:"Ironclad",pieces:["R"],kind:"passive",strength:"medium",rule:"Cannot be captured by knights or bishops."},
     regent:{name:"Regent",pieces:["Q"],kind:"passive",strength:"mild",rule:"Cannot be captured by pawns."},
-    bodyguard:{name:"Bodyguard",pieces:["K"],kind:"passive",strength:"medium",rule:"Protects adjacent friendly pieces from pawn captures."}
+    bodyguard:{name:"Bodyguard",pieces:["K"],kind:"passive",strength:"medium",rule:"Protects adjacent friendly pieces from pawn captures."},
+    swap:{name:"Swap",pieces:["N"],kind:"active",strength:"medium",rule:"Once per game, switch places with any friendly piece except the king. A pawn cannot be swapped onto its last rank."},
+    "escape-hatch":{name:"Escape Hatch",pieces:["K"],kind:"active",strength:"medium",rule:"Once per game, move like a knight to an empty or enemy square."},
+    retreat:{name:"Retreat",pieces:["P","N","B","R","Q"],kind:"active",strength:"mild",rule:"Once per game, return this piece to its starting square if empty."},
+    teleport:{name:"Teleport",pieces:["B","N"],kind:"active",strength:"strong",rule:"Once per game, move to any empty square on your own half."},
+    disarm:{name:"Disarm",pieces:["N"],kind:"active",strength:"medium",rule:"Once per game, permanently remove the power from an enemy piece a knight's move away."}
   };
   root.ChessRules={initialState,fromFEN,squareName,opposite,isAttacked,pseudoMoves,makeMove,legalMovesFrom,legalMoves,inCheck,perft,insufficientMaterial,searchBest,selfTest,canBeCaptured,POWER_CATALOG};
 })(typeof self!=="undefined"?self:(typeof window!=="undefined"?window:globalThis));
