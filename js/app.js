@@ -166,6 +166,16 @@
       setTimeout(()=>{rotationLock=false;},460);
     }
     render();
+    if (after.captured) spawnBoardEffect(move.to,"capture");
+    if (move.promo) {
+      const promoted=$("board").querySelector('[data-square="'+move.to+'"]'); if(promoted){promoted.classList.add("promoted");setTimeout(()=>promoted.classList.remove("promoted"),600);}
+    }
+    if (move.castle) {
+      const king=$("board").querySelector('[data-square="'+move.to+'"]'),rookTo=move.castle==="K"?move.to-1:move.to+1;
+      const rook=$("board").querySelector('[data-square="'+rookTo+'"]');
+      [king,rook].filter(Boolean).forEach(el=>{el.classList.add("castle-flash");setTimeout(()=>el.classList.remove("castle-flash"),450);});
+    }
+    if (finished.over && finished.text.includes("wins") && finished.text.includes(settings.side==="w"?"White":"Black")) spawnBoardEffect(null,"win");
     if (!tryPremove()) requestComputerMove();
   }
   function playSound(event) {
@@ -253,7 +263,38 @@
     } else { premoveSelection=null; premoveTargets=[]; }
     render();
   }
+  function spawnBoardEffect(index,kind) {
+    if (settings.fxLevel==="off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const canvas=$("fx-canvas"),stage=$("board-stage"),board=$("board");
+    if (!canvas || !stage) return;
+    const rect=stage.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);
+    if (!rect.width || !rect.height) return;
+    canvas.width=Math.round(rect.width*dpr); canvas.height=Math.round(rect.height*dpr);
+    const ctx=canvas.getContext("2d"); if (!ctx) return;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const square=index===null?null:board.querySelector('[data-square="'+index+'"]');
+    const squareRect=square?square.getBoundingClientRect():null;
+    const origin=squareRect?{x:squareRect.left-rect.left+squareRect.width/2,y:squareRect.top-rect.top+squareRect.height/2}:{x:rect.width/2,y:rect.height*.22};
+    const count=kind==="win"?(settings.fxLevel==="full"?48:22):(settings.fxLevel==="full"?24:10);
+    const colors=kind==="win"?["#e9b949","#4b91d1","#dc6b78","#67a982"]:["#e9b949","#f4f0d9","#78a99a"];
+    const particles=Array.from({length:count},()=>({x:origin.x,y:origin.y,vx:(Math.random()-.5)*(kind==="win"?5:3.6),vy:(Math.random()-.8)*(kind==="win"?6:4),life:1,size:2+Math.random()*3,color:colors[Math.floor(Math.random()*colors.length)],spin:Math.random()*6}));
+    const started=performance.now(),duration=kind==="win"?1100:520;
+    function frame(now) {
+      const elapsed=now-started,progress=Math.min(1,elapsed/duration);
+      ctx.clearRect(0,0,rect.width,rect.height);
+      for (const p of particles) {
+        p.x+=p.vx; p.y+=p.vy; p.vy+=kind==="win"?.055:.035; p.life=1-progress;
+        ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.color;
+        if (kind==="win") { ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.spin+progress*5);ctx.fillRect(-p.size,-p.size/2,p.size*2,p.size);ctx.restore(); }
+        else { ctx.beginPath();ctx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);ctx.fill(); }
+      }
+      ctx.globalAlpha=1;
+      if (progress<1) requestAnimationFrame(frame); else ctx.clearRect(0,0,rect.width,rect.height);
+    }
+    requestAnimationFrame(frame);
+  }
   function render() {
+    document.body.dataset.fx=settings.fxLevel;
     const state = current(), result = gameResult(state), board = $("board");
     board.classList.toggle("flipped",flipped);
     board.innerHTML = "";
