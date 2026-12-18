@@ -139,7 +139,7 @@ console.log("Initial passive power movement regressions passed.");
 // Passive power-up regression coverage: capture protection, Long Bow, and king attacks.
 const powerCatalog=chess.POWER_CATALOG;
 assert.ok(powerCatalog && Object.values(powerCatalog).filter(power=>power.kind==="passive").length===15,"The catalog exposes all 15 passive powers");
-assert.equal(Object.keys(powerCatalog).length,30,"The catalog exposes passive, modifier, and first active powers");
+assert.equal(Object.keys(powerCatalog).length,33,"The catalog exposes passive, modifier, and first active powers");
 const phalanx=chess.fromFEN("7k/8/8/2p5/3PP3/8/8/4K3 b - - 0 1");
 phalanx.powers[35]="phalanx";
 assert.ok(!chess.legalMovesFrom(phalanx,26).some(m=>m.to===35),"Phalanx is protected by an adjacent friendly pawn");
