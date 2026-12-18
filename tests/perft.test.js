@@ -20,3 +20,42 @@ kiwiExpected.forEach((expected, index) => {
 });
 
 console.log("Perft passed: starting position depths 1–4 and Kiwipete depths 1–3.");
+
+
+// Special-move regression checks.
+const castle = chess.fromFEN("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+const whiteKingMoves = chess.legalMovesFrom(castle,60);
+assert.ok(whiteKingMoves.some(m=>m.castle==="K"),"White kingside castling should be legal");
+assert.ok(whiteKingMoves.some(m=>m.castle==="Q"),"White queenside castling should be legal");
+const whiteCastle = chess.makeMove(castle,whiteKingMoves.find(m=>m.castle==="K"));
+assert.equal(whiteCastle.board[61],"wR");
+assert.equal(whiteCastle.board[63],null);
+
+const blackCastleState = chess.fromFEN("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1");
+const blackKingMoves = chess.legalMovesFrom(blackCastleState,4);
+assert.ok(blackKingMoves.some(m=>m.castle==="K"),"Black kingside castling should be legal");
+assert.ok(blackKingMoves.some(m=>m.castle==="Q"),"Black queenside castling should be legal");
+
+const epState = chess.fromFEN("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
+const epMove = chess.legalMovesFrom(epState,28).find(m=>m.enPassant);
+assert.ok(epMove,"En passant should be generated");
+const afterEp = chess.makeMove(epState,epMove);
+assert.equal(afterEp.board[27],null,"En-passant capture must remove the bypassed pawn");
+assert.equal(afterEp.board[19],"wP");
+
+const promotionState = chess.fromFEN("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+const promotions = chess.legalMovesFrom(promotionState,8).filter(m=>m.promo);
+assert.deepEqual(promotions.map(m=>m.promo).sort(),["B","N","Q","R"]);
+
+const stalemate = chess.fromFEN("7k/5K2/6Q1/8/8/8/8/8 b - - 0 1");
+assert.equal(chess.legalMoves(stalemate).length,0);
+assert.equal(chess.inCheck(stalemate),false);
+
+const mate = chess.fromFEN("7k/6Q1/5K2/8/8/8/8/8 b - - 0 1");
+assert.equal(chess.legalMoves(mate).length,0);
+assert.equal(chess.inCheck(mate),true);
+
+const searchMove = chess.searchBest(start,2);
+assert.ok(chess.legalMoves(start).some(m=>m.from===searchMove.from&&m.to===searchMove.to),"Search must return a legal move");
+
+console.log("Special-move regression checks passed: castling, en passant, promotion, stalemate, checkmate, and search.");
