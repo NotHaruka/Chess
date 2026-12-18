@@ -61,7 +61,7 @@
   }
   function formatClock(ms) {
     const seconds=Math.ceil(ms/1000),minutes=Math.floor(seconds/60),rest=seconds%60;
-    if (seconds<10) return "0:0"+seconds;
+    if (ms<10000) return (ms/1000).toFixed(1);
     return minutes+":"+String(rest).padStart(2,"0");
   }
   function renderClocks() {
@@ -140,6 +140,7 @@
     const san = notation(before, move, after);
     moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore});
     states.push(after); lastMove = move; selected = null; targets = []; pendingPromotion = null;
+    if (gameResult(after).over && clock) { clock.active=null; clock.lastStamp=null; }
     playMoveSound(after.captured ? "capture" : "move");
     if (settings.mode === "cpu" && settings.flipMode === "follow") flipped = settings.side === "b";
     if (settings.mode === "two" && settings.flipMode === "auto") flipped = after.turn === "b";
