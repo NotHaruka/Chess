@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 require("../js/chess-engine.js");
+require("../js/chess-clock.js");
 
 const chess = globalThis.ChessRules;
 assert.ok(chess, "ChessRules should be available after loading the engine");
@@ -75,3 +76,28 @@ const queuedPremoveStillOwned=afterPremoveCapture.board[48] && afterPremoveCaptu
 assert.equal(queuedPremoveStillOwned,false,"A premove whose source piece was captured must be rejected");
 
 console.log("Promotion-choice and captured-premove regression checks passed.");
+
+
+// Clock regression checks use injected timestamps so they are deterministic.
+const timer=globalThis.ChessClock;
+let timed=timer.create(60000,1000);
+assert.equal(timer.finishMove(timed,"w",0),true);
+assert.equal(timed.active,null,"Opening White move is not timed");
+assert.equal(timer.finishMove(timed,"b",1000),true);
+assert.equal(timed.active,"w","White clock starts after both opening moves");
+assert.equal(timer.remaining(timed,"w",11000),50000,"Elapsed time is derived from timestamps");
+const beforeTimedMove=timer.clone(timed);
+assert.equal(timer.finishMove(timed,"w",11000),true);
+assert.equal(timed.remaining.w,51000,"Increment is added after a completed timed move");
+assert.equal(timed.active,"b");
+const restoredClock=timer.clone(beforeTimedMove);
+assert.equal(restoredClock.remaining.w,60000,"Clock snapshots restore the previous time");
+assert.equal(timer.remaining(restoredClock,"w",11000),50000,"Restored active clock retains its timestamp");
+
+let flagClock=timer.create(1000,0);
+timer.finishMove(flagClock,"w",0);
+timer.finishMove(flagClock,"b",0);
+assert.equal(timer.finishMove(flagClock,"w",2000),false,"A move after the clock expires is rejected");
+assert.equal(flagClock.flagged,"w","Flag fall records the side that ran out of time");
+
+console.log("Clock regression checks passed: elapsed time, increment, timeout, and undo snapshots.");
