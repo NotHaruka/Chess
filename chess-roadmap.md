@@ -1,6 +1,6 @@
 # Chess Game Roadmap
 
-Plan for the next round of features on the chess page. Nothing here is built yet.
+Implementation status for the chess page. The feature phases below have been implemented; the remaining browser release checks are listed in Phase 7.
 
 ## Where we are now
 
@@ -10,7 +10,7 @@ Plan for the next round of features on the chess page. Nothing here is built yet
 - Move list, captured pieces, undo, flip board, new game
 - Single self-contained HTML file
 
-The move generator is verified by automated perft tests in GitHub Actions. Full browser smoke-testing remains documented in `docs/manual-smoke-test.md`.
+The move generator and clock helpers are covered by automated tests in GitHub Actions. Full browser smoke-testing remains documented in `docs/manual-smoke-test.md`.
 
 ## Requested features
 
@@ -32,7 +32,7 @@ The move generator is verified by automated perft tests in GitHub Actions. Full 
 
 ## Phase 0: Foundation (do first)
 
-Implementation is underway on the `roadmap-phase-0-foundation` branch. The project is being split into `index.html`, `css/`, and `js/`; the original `chess.html` is retained as a compatibility redirect.
+Completed on `main`. The project is split into `index.html`, `css/`, and `js/`; the original `chess.html` is retained as a compatibility redirect.
 
 **Why:** every later feature depends on a trustworthy rules engine and a responsive page.
 
