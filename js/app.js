@@ -280,6 +280,7 @@
         playSound("invalid");
       }
     }
+    if(state.momentumPending&&index!==state.momentumPending.from){render();return;}
     if (state.board[index] && state.board[index][0] === state.turn && index !== selected) {
       selected = index; abilityMode=false; targets = R.legalMovesFrom(state,index);
     } else { selected = null; targets = []; abilityMode=false; }
