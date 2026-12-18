@@ -379,7 +379,8 @@
       if (d===0) return evaluate(s);
       let best=-Infinity;
       for (const m of orderMoves(s,moves)) {
-        const score=-negamax(makeMove(s,m),d-1,-beta,-alpha);
+        const next=makeMove(s,m);
+        const score=next.turn===s.turn?negamax(next,d-1,alpha,beta):-negamax(next,d-1,-beta,-alpha);
         if (score>best) best=score;
         if (score>alpha) alpha=score;
         if (alpha>=beta) break;
@@ -393,7 +394,8 @@
       try {
         for (const m of rootMoves) {
           checkTime();
-          const score=-negamax(makeMove(state,m),depth-1,-Infinity,-alpha);
+          const next=makeMove(state,m);
+          const score=next.turn===state.turn?negamax(next,depth-1,alpha,Infinity):-negamax(next,depth-1,-Infinity,-alpha);
           if (score>best) {best=score;iterationBest=m;}
           if (score>alpha) alpha=score;
         }
