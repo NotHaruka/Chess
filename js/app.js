@@ -389,15 +389,16 @@
     panel.hidden=!drafting;
     if(!drafting){panel.innerHTML="";return;}
     panel.innerHTML="";
-    const heading=document.createElement("h3");heading.textContent=draftPass?"Pass the device":"Choose your power-ups";
-    panel.appendChild(heading);
+    const dialog=document.createElement("div");dialog.className="power-dialog";
+    const heading=document.createElement("h2");heading.id="power-draft-title";heading.textContent=draftPass?"Pass the device":"Choose your power-ups";
+    dialog.appendChild(heading);
     if(draftPass){
-      const note=document.createElement("p");note.textContent="White's choices are hidden. Give the device to Black, then continue.";panel.appendChild(note);
-      const ready=document.createElement("button");ready.className="act";ready.textContent="I'm ready";ready.addEventListener("click",()=>{draftPass=false;render();});panel.appendChild(ready);return;
+      const note=document.createElement("p");note.textContent="White's choices are hidden. Give the device to Black, then continue.";dialog.appendChild(note);
+      const ready=document.createElement("button");ready.className="act";ready.textContent="I'm ready";ready.addEventListener("click",()=>{draftPass=false;render();});dialog.appendChild(ready);panel.appendChild(dialog);return;
     }
     const count=draftAssignments.filter(Boolean).length;
-    const counter=document.createElement("p");counter.textContent=(draftSide==="w"?"White":"Black")+" · Powered pieces: "+count+" of 4";panel.appendChild(counter);
-    const help=document.createElement("p");help.textContent=draftSelectedSquare===null?"Select one of your pieces on the board.":"Choose a passive power for "+R.squareName(draftSelectedSquare)+".";panel.appendChild(help);
+    const counter=document.createElement("p");counter.textContent=(draftSide==="w"?"White":"Black")+" · Powered pieces: "+count+" of 4";dialog.appendChild(counter);
+    const help=document.createElement("p");help.textContent=draftSelectedSquare===null?"Select one of your pieces on the board.":"Choose a passive power for "+R.squareName(draftSelectedSquare)+".";dialog.appendChild(help);
     if(draftSelectedSquare!==null){
       const type=current().board[draftSelectedSquare][1],catalog=Object.entries(R.POWER_CATALOG).filter(([,p])=>p.pieces.includes(type));
       const list=document.createElement("div");list.className="power-options";
@@ -409,16 +410,17 @@
         button.addEventListener("click",()=>{draftAssignments[draftSelectedSquare]=id;render();});
         list.appendChild(button);
       }
-      panel.appendChild(list);
+      dialog.appendChild(list);
       if(draftAssignments[draftSelectedSquare]){
-        const remove=document.createElement("button");remove.className="act alt";remove.textContent="Remove power";remove.addEventListener("click",()=>{draftAssignments[draftSelectedSquare]=null;render();});panel.appendChild(remove);
+        const remove=document.createElement("button");remove.className="act alt";remove.textContent="Remove power";remove.addEventListener("click",()=>{draftAssignments[draftSelectedSquare]=null;render();});dialog.appendChild(remove);
       }
     }
     const actions=document.createElement("div");actions.className="power-actions";
     const random=document.createElement("button");random.className="act alt";random.textContent="Random";random.addEventListener("click",()=>{draftAssignments=randomLoadout(draftSide);render();});
     const clear=document.createElement("button");clear.className="act alt";clear.textContent="Clear";clear.addEventListener("click",()=>{draftAssignments=Array(64).fill(null);render();});
     const ready=document.createElement("button");ready.className="act";ready.textContent="Ready";ready.addEventListener("click",completePowerDraft);
-    actions.append(random,clear,ready);panel.appendChild(actions);
+    actions.append(random,clear,ready);dialog.appendChild(actions);
+    panel.appendChild(dialog);
   }
   function render() {
     document.body.dataset.fx=settings.fxLevel;
