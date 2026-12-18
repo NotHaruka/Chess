@@ -151,7 +151,7 @@ assert.ok(!chess.legalMovesFrom(ironclad,25).some(m=>m.to===35),"Ironclad blocks
 const regent=chess.fromFEN("7k/8/8/2p5/3Q4/8/8/4K3 b - - 0 1");
 regent.powers[35]="regent";
 assert.ok(!chess.legalMovesFrom(regent,26).some(m=>m.to===35),"Regent blocks pawn captures");
-const bodyguard=chess.fromFEN("7k/8/8/2p5/3R K2/8/8/8 b - - 0 1".replace(" ",""));
+const bodyguard=chess.fromFEN("7k/8/8/2p5/3RK3/8/8/8 b - - 0 1".replace(" ",""));
 bodyguard.powers[36]="bodyguard";
 assert.ok(!chess.legalMovesFrom(bodyguard,26).some(m=>m.to===35),"Bodyguard protects adjacent friendly pieces from pawn captures");
 const longBow=chess.fromFEN("7k/8/8/8/4p3/2p5/8/B3K3 w - - 0 1");
