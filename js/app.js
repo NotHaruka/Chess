@@ -46,15 +46,10 @@
   }
   function newClock() {
     const values=timeControlValues();
-    return {baseMs:values.baseMs,incrementMs:values.incrementMs,remaining:{w:values.baseMs,b:values.baseMs},active:null,lastStamp:null,whiteOpened:false,blackOpened:false,flagged:null};
+    return ChessClock.create(values.baseMs,values.incrementMs);
   }
-  function cloneClock(value) { return value ? JSON.parse(JSON.stringify(value)) : null; }
-  function remainingTime(color) {
-    if (!clock) return 0;
-    let value=clock.remaining[color];
-    if (clock.active===color && clock.lastStamp!==null) value-=performance.now()-clock.lastStamp;
-    return Math.max(0,value);
-  }
+  function cloneClock(value) { return ChessClock.clone(value); }
+  function remainingTime(color) { return ChessClock.remaining(clock,color,performance.now()); }
   function canStillMate(color) {
     return !R.insufficientMaterial(current().board);
   }
@@ -74,8 +69,9 @@
     }
   }
   function flagFall(color) {
-    if (!clock || clock.flagged) return;
-    clock.remaining[color]=0; clock.flagged=color; clock.active=null; clock.lastStamp=null;
+    if (!clock || (clock.flagged && clock.flagged!==color)) return;
+    if (!clock.flagged) ChessClock.flag(clock,color);
+    clock.remaining[color]=0; clock.active=null; clock.lastStamp=null;
     thinking=false; gameId++;
     const winner=R.opposite(color);
     playSound(settings.mode==="cpu"?(winner===settings.side?"win":"lose"):"win");
@@ -83,19 +79,8 @@
   }
   function finishClockMove(mover) {
     if (!clock || !clock.baseMs) return true;
-    const now=performance.now();
-    if (clock.active===mover && clock.lastStamp!==null) {
-      clock.remaining[mover]-=now-clock.lastStamp;
-      if (clock.remaining[mover]<=0) { flagFall(mover); return false; }
-      clock.remaining[mover]+=clock.incrementMs;
-    }
-    if (mover==="w"&&!clock.whiteOpened) {
-      clock.whiteOpened=true; clock.active=null; clock.lastStamp=null;
-    } else if (mover==="b"&&!clock.blackOpened) {
-      clock.blackOpened=true; clock.active="w"; clock.lastStamp=now;
-    } else {
-      clock.active=mover==="w"?"b":"w"; clock.lastStamp=now;
-    }
+    const ok=ChessClock.finishMove(clock,mover,performance.now());
+    if (!ok) { flagFall(mover); return false; }
     return true;
   }
   function tickClocks() {
