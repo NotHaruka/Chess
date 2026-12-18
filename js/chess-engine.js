@@ -221,7 +221,7 @@
     }
     if(move.ability==="rally"){
       const updates=[];
-      for(let sq=0;sq<64;sq++)if(board[sq]===color+"P"){
+      for(let sq=0;sq<64;sq++)if(board[sq]===color+"P"&&!frozen[sq]){
         const to=sq+(color==="w"?-8:8),last=color==="w"?0:7;
         if((to>>3)!==last&&!board[to])updates.push([sq,to]);
       }
@@ -236,10 +236,13 @@
     }
     if(move.ability==="swap"){
       const target=board[move.to],targetPower=powers[move.to],targetUsed=powerUsed[move.to],targetOrigin=origins[move.to];
+      const targetShield=shieldTurns[move.to],targetFrozen=frozen[move.to];
       board[move.to]=piece;board[move.from]=target;
       powers[move.to]=powers[move.from];powers[move.from]=targetPower;
       powerUsed[move.to]=true;powerUsed[move.from]=targetUsed;
       origins[move.to]=origins[move.from];origins[move.from]=targetOrigin;
+      shieldTurns[move.to]=shieldTurns[move.from];shieldTurns[move.from]=targetShield;
+      frozen[move.to]=frozen[move.from];frozen[move.from]=targetFrozen;
       return finishAbility();
     }
     if(move.ability==="disarm"){
