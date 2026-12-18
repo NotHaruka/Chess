@@ -1,0 +1,9 @@
+{
+  "name": "chess",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser chess game",
+  "scripts": {
+    "test": "node --check js/chess-engine.js && node --check js/chess-clock.js && node --check js/chess-worker.js && node --check js/app.js && node tests/perft.test.js"
+  }
+}
