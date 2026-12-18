@@ -501,10 +501,18 @@
     $("capB").textContent=moves.filter(m=>m.captured&&m.by==="b").map(m=>GLYPHS[m.captured[1]]).join(" ");
     const list=$("moves"); list.innerHTML="";
     if (!moves.length) { const li=document.createElement("li"); li.className="empty"; li.textContent="No moves yet. White starts."; list.appendChild(li); }
-    for (let i=0;i<moves.length;i+=2) {
-      const li=document.createElement("li"), num=document.createElement("i"), white=document.createElement("span"), black=document.createElement("span");
-      num.textContent=(Math.floor(i/2)+1)+"."; white.textContent=moves[i].san; black.textContent=moves[i+1]?moves[i+1].san:"";
-      li.append(num,white,black); list.appendChild(li);
+    const moveRows=[];
+    for(const entry of moves){
+      const side=entry.by;
+      let row=moveRows[moveRows.length-1];
+      if(entry.momentumEnd&&row){row[side]=(row[side]||"")+" "+entry.san;continue;}
+      if(side==="w"||!row||row.black) {row={white:"",black:""};moveRows.push(row);}
+      row[side]=entry.san;
+    }
+    for(let i=0;i<moveRows.length;i++){
+      const li=document.createElement("li"),num=document.createElement("i"),white=document.createElement("span"),black=document.createElement("span");
+      num.textContent=(i+1)+".";white.textContent=moveRows[i].white;black.textContent=moveRows[i].black;
+      li.append(num,white,black);list.appendChild(li);
     }
     list.scrollTop=list.scrollHeight; $("undo").disabled=!moves.length||thinking;
     renderClocks();
