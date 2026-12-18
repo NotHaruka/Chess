@@ -134,3 +134,37 @@ const poweredPawn=chess.fromFEN("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"); poweredPawn.
 assert.ok(chess.legalMovesFrom(poweredPawn,52).some(m=>m.to===51),"Sidestep pawn can move sideways into an empty square");
 
 console.log("Initial passive power movement regressions passed.");
+
+
+// Passive power-up regression coverage: capture protection, Long Bow, and king attacks.
+const powerCatalog=chess.POWER_CATALOG;
+assert.ok(powerCatalog && Object.keys(powerCatalog).length===15,"The first passive release exposes all 15 catalog entries");
+const phalanx=chess.fromFEN("7k/8/8/2p5/3PP3/8/8/4K3 b - - 0 1");
+phalanx.powers[35]="phalanx";
+assert.ok(!chess.legalMovesFrom(phalanx,26).some(m=>m.to===35),"Phalanx is protected by an adjacent friendly pawn");
+const hooves=chess.fromFEN("7k/8/8/2p5/3N4/8/8/4K3 b - - 0 1");
+hooves.powers[35]="steady-hooves";
+assert.ok(!chess.legalMovesFrom(hooves,26).some(m=>m.to===35),"Steady Hooves blocks pawn captures");
+const ironclad=chess.fromFEN("7k/8/8/1n6/3R4/8/8/4K3 b - - 0 1");
+ironclad.powers[35]="ironclad";
+assert.ok(!chess.legalMovesFrom(ironclad,25).some(m=>m.to===35),"Ironclad blocks knight captures");
+const regent=chess.fromFEN("7k/8/8/2p5/3Q4/8/8/4K3 b - - 0 1");
+regent.powers[35]="regent";
+assert.ok(!chess.legalMovesFrom(regent,26).some(m=>m.to===35),"Regent blocks pawn captures");
+const bodyguard=chess.fromFEN("7k/8/8/2p5/3R K2/8/8/8 b - - 0 1".replace(" ",""));
+bodyguard.powers[36]="bodyguard";
+assert.ok(!chess.legalMovesFrom(bodyguard,26).some(m=>m.to===35),"Bodyguard protects adjacent friendly pieces from pawn captures");
+const longBow=chess.fromFEN("7k/8/8/8/4p3/2p5/8/B3K3 w - - 0 1");
+longBow.powers[56]="long-bow";
+assert.ok(chess.legalMovesFrom(longBow,56).some(m=>m.to===28),"Long Bow can slide through an enemy pawn");
+assert.equal(chess.isAttacked(longBow.board,28,"w",longBow.powers),true,"Long Bow attacks through enemy pawns");
+const longStepAttack=chess.fromFEN("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+longStepAttack.powers[60]="long-step";
+assert.equal(chess.isAttacked(longStepAttack.board,45,"w",longStepAttack.powers),false,"Long Step does not gain unintended 2-by-1 attacks");
+assert.equal(chess.isAttacked(longStepAttack.board,62,"w",longStepAttack.powers),true,"Long Step attacks a clear two-square straight destination");
+const poweredCastle=chess.fromFEN("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+poweredCastle.powers[63]="ironclad";
+const castleMove=chess.legalMovesFrom(poweredCastle,60).find(m=>m.castle==="K");
+const afterPoweredCastle=chess.makeMove(poweredCastle,castleMove);
+assert.equal(afterPoweredCastle.powers[61],"ironclad","A powered rook keeps its power when castling");
+console.log("Passive power protection, Long Bow, Long Step, and powered castling regressions passed.");
