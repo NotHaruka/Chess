@@ -4,6 +4,6 @@
   "private": true,
   "description": "Browser chess game",
   "scripts": {
-    "test": "node tests/perft.test.js"
+    "test": "node --check js/chess-engine.js && node --check js/chess-worker.js && node --check js/app.js && node tests/perft.test.js"
   }
 }
