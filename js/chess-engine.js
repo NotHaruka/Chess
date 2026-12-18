@@ -161,8 +161,12 @@
       return score(b)-score(a);
     });
   }
-  function searchBest(state,maxDepth) {
+  function searchBest(state,maxDepth,maxMs) {
+    const deadline = Number(maxMs)>0 ? Date.now()+Number(maxMs) : Infinity;
+    const STOP = {};
+    function checkTime() { if (Date.now()>=deadline) throw STOP; }
     function negamax(s,d,alpha,beta) {
+      checkTime();
       const moves=legalMoves(s);
       if (!moves.length) return inCheck(s)?-100000-d:0;
       if (d===0) return evaluate(s);
@@ -175,13 +179,21 @@
       }
       return best;
     }
-    let bestMove=null;
+    const rootMoves=orderMoves(state,legalMoves(state));
+    let bestMove=rootMoves[0]||null;
     for (let depth=1;depth<=maxDepth;depth++) {
-      let alpha=-Infinity,best=-Infinity;
-      for (const m of orderMoves(state,legalMoves(state))) {
-        const score=-negamax(makeMove(state,m),depth-1,-Infinity,-alpha);
-        if (score>best) {best=score;bestMove=m;}
-        if (score>alpha) alpha=score;
+      let alpha=-Infinity,best=-Infinity,iterationBest=bestMove;
+      try {
+        for (const m of rootMoves) {
+          checkTime();
+          const score=-negamax(makeMove(state,m),depth-1,-Infinity,-alpha);
+          if (score>best) {best=score;iterationBest=m;}
+          if (score>alpha) alpha=score;
+        }
+        bestMove=iterationBest;
+      } catch (error) {
+        if (error!==STOP) throw error;
+        break;
       }
     }
     return bestMove;
