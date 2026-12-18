@@ -93,3 +93,12 @@ body[data-fx="off"] .sq.chk,body[data-fx="off"] .sq.castle-flash::before,body[da
   .sq.chk,.sq.castle-flash::before,.sq.promoted::before,.sq.shake{animation:none!important}
   #fx-canvas{display:none!important}
 }
+
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.clock.low .clock-time{animation:lowPulse .75s ease-in-out infinite}
+.sq.toppled .pc{rotate:45deg;opacity:.62;transition:rotate .4s ease,opacity .4s ease}
+body.game-over #board{filter:brightness(.9)}
+body[data-fx="off"] #board{transition:none}
+body[data-fx="off"] .clock.low .clock-time{animation:none}
+@keyframes lowPulse{0%,100%{opacity:1}50%{opacity:.55}}
+@media(prefers-reduced-motion:reduce){.clock.low .clock-time,.sq.toppled .pc{animation:none!important;transition:none!important}}
