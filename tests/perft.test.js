@@ -115,3 +115,22 @@ assert.equal(chess.insufficientMaterial(kingAndBishopVsKing.board),true,
   "A lone bishop cannot checkmate a lone king");
 
 console.log("Dead-position regression checks passed.");
+
+// First passive power-up movement regressions.
+const poweredSprinter=chess.initialState(); poweredSprinter.powers[48]="sprinter";
+const sprinterMoves=chess.legalMovesFrom(poweredSprinter,48);
+assert.ok(sprinterMoves.some(m=>m.to===32),"Sprinter pawn may double-step from its starting rank");
+const sprinterMid=chess.makeMove(poweredSprinter,sprinterMoves.find(m=>m.to===40));
+assert.equal(sprinterMid.powers[40],"sprinter","Power follows its piece after a move");
+const poweredSquire=chess.initialState(); poweredSquire.powers[57]="squire";
+assert.ok(chess.legalMovesFrom(poweredSquire,57).some(m=>m.to===48),"Squire knight gains one-square orthogonal movement");
+const poweredSidewinder=chess.initialState(); poweredSidewinder.powers[58]="sidewinder";
+assert.ok(chess.legalMovesFrom(poweredSidewinder,58).some(m=>m.to===50),"Sidewinder bishop gains one-square orthogonal movement");
+const poweredCamel=chess.initialState(); poweredCamel.powers[57]="camel-leap";
+assert.ok(chess.legalMovesFrom(poweredCamel,57).some(m=>m.to===32),"Camel Leap knight gains a 3-by-1 jump");
+const poweredKing=chess.fromFEN("4k3/8/8/8/8/8/8/4K3 w - - 0 1"); poweredKing.powers[60]="long-step";
+assert.ok(chess.legalMovesFrom(poweredKing,60).some(m=>m.to===44),"Long Step king can move two squares when the middle square is clear");
+const poweredPawn=chess.fromFEN("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"); poweredPawn.powers[52]="sidestep";
+assert.ok(chess.legalMovesFrom(poweredPawn,52).some(m=>m.to===51),"Sidestep pawn can move sideways into an empty square");
+
+console.log("Initial passive power movement regressions passed.");
