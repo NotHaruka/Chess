@@ -159,7 +159,7 @@
     else playSound(after.captured ? "capture" : "move");
     if (R.inCheck(after)) playSound("check");
     const finished=gameResult(after);
-    if (finished.over) playSound(finished.text.includes("wins")?"win":"draw");
+    if (finished.over) { premove=null; premoveSelection=null; premoveTargets=[]; playSound(finished.text.includes("wins")?"win":"draw"); }
     if (settings.mode === "cpu" && settings.flipMode === "follow") flipped = settings.side === "b";
     if (settings.mode === "two" && settings.flipMode === "auto") {
       flipped = after.turn === "b"; rotationLock=true;
@@ -242,13 +242,14 @@
     render();
   }
   function handlePremoveSquare(index,state) {
+    if (premoveSelection===index) { premoveSelection=null; premoveTargets=[]; render(); return; }
     if (premove && premove.from===index) { premove=null; premoveSelection=null; premoveTargets=[]; render(); return; }
     if (premoveSelection!==null) {
       const hit=premoveTargets.find(m=>m.to===index);
       if (hit) { premove={from:premoveSelection,to:index}; premoveSelection=null; premoveTargets=[]; playSound("premove"); render(); return; }
     }
     if (state.board[index] && state.board[index][0]===settings.side) {
-      premoveSelection=index; premoveTargets=R.pseudoMoves(state,index);
+      premove=null; premoveSelection=index; premoveTargets=R.pseudoMoves(state,index);
     } else { premoveSelection=null; premoveTargets=[]; }
     render();
   }
