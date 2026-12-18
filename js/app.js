@@ -437,6 +437,7 @@
       square.type = "button";
       let cls = "sq"+((row+col)%2?" d":"");
       if (index===selected) cls += " sel";
+      if (drafting && piece && piece[0]===draftSide) cls += " draft-piece";
       if (drafting && draftSelectedSquare===index) cls += " draft-sel";
       if (premoveSelection===index || (premove&&(premove.from===index||premove.to===index))) cls += " pre";
       if (premoveTargets.some(m=>m.to===index) || (premove&&premove.to===index)) cls += " pre-target";
