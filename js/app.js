@@ -108,7 +108,7 @@
       : {over:true,text:"Stalemate. The game is a draw."};
     if (state.halfmove >= 100) return {over:true,text:"Draw by the fifty-move rule."};
     if (R.insufficientMaterial(state.board,state.powers)) return {over:true,text:"Draw. Neither side has enough material to checkmate."};
-    return {over:false,text:(check?"Check. ":"")+(state.turn==="w"?"White":"Black")+" to move."};
+    return {over:false,text:state.momentumPending?"Momentum! Move the same knight again without capturing.":(check?"Check. ":"")+(state.turn==="w"?"White":"Black")+" to move."};
   }
   function notation(before, move, after) {
     if(move.ability)return (before.board[move.from][1]+"*"+move.ability+"→"+R.squareName(move.to));
@@ -144,12 +144,12 @@
   function movePiece(move) {
     const before = current(), clockBefore=cloneClock(clock), movingPiece=before.board[move.from];
     abilityMode=false;
-    if (!finishClockMove(before.turn)) return;
     const after = R.makeMove(before, move);
+    if(after.turn!==before.turn&&!finishClockMove(before.turn))return;
     const san = notation(before, move, after);
     $("move-announcer").textContent=(before.turn==="w"?"White":"Black")+" played "+san+".";
-    moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore});
-    states.push(after); lastMove = move; selected = null; targets = []; pendingPromotion = null;
+    moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore,momentumStart:!!after.momentumPending,momentumEnd:!!before.momentumPending});
+    states.push(after); lastMove = move; selected = after.momentumPending?after.momentumPending.from:null; targets = selected===null?[]:R.legalMovesFrom(after,selected); pendingPromotion = null;
     // A premove selection is only valid while the computer is thinking. Clear it when the turn returns to the human, or stale blue highlights can remain on an empty/moved square.
     if (settings.mode === "cpu" && after.turn === settings.side && !premove) { premoveSelection = null; premoveTargets = []; }
     if (gameResult(after).over && clock) { clock.active=null; clock.lastStamp=null; }
@@ -267,6 +267,7 @@
       handlePremoveSquare(index,state); return;
     }
     if (thinking || rotationLock || pendingPromotion || !humanTurn() || gameResult(state).over) return;
+    if(state.momentumPending&&index!==state.momentumPending.from&&selected===null)return;
     if (selected !== null) {
       const matching = targets.filter(m => m.to === index && (!!m.ability===abilityMode));
       if (matching.length) {
@@ -514,6 +515,7 @@
     if (!moves.length || thinking) return;
     gameId++;
     let popped=moves.pop(); states.pop(); let restore=popped.clockBefore;
+    if(popped.momentumEnd&&moves.length&&moves[moves.length-1].momentumStart){popped=moves.pop();states.pop();restore=popped.clockBefore;}
     if (settings.mode==="cpu" && moves.length && current().turn!==settings.side) { popped=moves.pop(); states.pop(); restore=popped.clockBefore; }
     if (restore) clock=cloneClock(restore);
     selected=null; targets=[]; pendingPromotion=null; abilityMode=false; premove=null; premoveSelection=null; premoveTargets=[]; lastMove=moves.length?moves[moves.length-1].move:null;
