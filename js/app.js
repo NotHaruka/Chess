@@ -17,7 +17,7 @@
   let settings = loadSettings();
   let states = [], moves = [], selected = null, targets = [], pendingPromotion = null;
   let lastMove = null, flipped = false, thinking = false, gameId = 0, worker = null;
-  let audioContext = null, clock = null, clockInterval = null;
+  let audioContext = null, clock = null, clockInterval = null, lastLowTick = -1, rotationLock = false;
 
   function saveSettings() {
     try { localStorage.setItem("chess-settings", JSON.stringify(settings)); } catch (_) {}
@@ -100,6 +100,9 @@
     if (!clock || !clock.active || clock.flagged) return;
     const color=clock.active;
     if (remainingTime(color)<=0) { flagFall(color); return; }
+    const seconds=Math.ceil(remainingTime(color)/1000);
+    if (seconds<=10 && seconds!==lastLowTick) { lastLowTick=seconds; playSound("lowtime"); }
+    if (seconds>10) lastLowTick=-1;
     renderClocks();
   }
   function humanTurn() { return settings.mode === "two" || current().turn === settings.side; }
@@ -141,22 +144,47 @@
     moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore});
     states.push(after); lastMove = move; selected = null; targets = []; pendingPromotion = null;
     if (gameResult(after).over && clock) { clock.active=null; clock.lastStamp=null; }
-    playMoveSound(after.captured ? "capture" : "move");
+    if (move.castle) playSound("castle");
+    else if (move.promo) playSound("promotion");
+    else playSound(after.captured ? "capture" : "move");
+    if (R.inCheck(after)) playSound("check");
+    const finished=gameResult(after);
+    if (finished.over) playSound(finished.text.includes("wins")?"win":"draw");
     if (settings.mode === "cpu" && settings.flipMode === "follow") flipped = settings.side === "b";
-    if (settings.mode === "two" && settings.flipMode === "auto") flipped = after.turn === "b";
+    if (settings.mode === "two" && settings.flipMode === "auto") {
+      flipped = after.turn === "b"; rotationLock=true;
+      setTimeout(()=>{rotationLock=false;},460);
+    }
     render(); requestComputerMove();
   }
-  function playMoveSound(kind) {
+  function playSound(event) {
     if (settings.volume <= 0) return;
     try {
       audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
       if (audioContext.state === "suspended") audioContext.resume();
-      const osc = audioContext.createOscillator(), gain = audioContext.createGain();
-      osc.type = "sine"; osc.frequency.value = kind === "capture" ? 180 : 260;
-      gain.gain.setValueAtTime(settings.volume * 0.07, audioContext.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.07);
-      osc.connect(gain); gain.connect(audioContext.destination);
-      osc.start(); osc.stop(audioContext.currentTime + 0.08);
+      const patterns = {
+        move:[[260,0,.06,"sine"]],
+        capture:[[190,0,.08,"triangle"],[130,.07,.09,"sine"]],
+        castle:[[240,0,.05,"sine"],[310,.08,.06,"sine"]],
+        check:[[520,0,.08,"triangle"],[660,.1,.1,"triangle"]],
+        promotion:[[360,0,.08,"sine"],[480,.1,.08,"sine"],[640,.2,.12,"sine"]],
+        start:[[330,0,.08,"sine"],[440,.12,.1,"sine"]],
+        win:[[392,0,.1,"sine"],[494,.12,.1,"sine"],[587,.24,.16,"sine"]],
+        lose:[[330,0,.12,"triangle"],[247,.16,.2,"triangle"]],
+        draw:[[330,0,.1,"sine"],[330,.14,.1,"sine"]],
+        lowtime:[[780,0,.035,"square"]]
+      };
+      const now=audioContext.currentTime;
+      for (const [frequency,delay,duration,type] of (patterns[event]||patterns.move)) {
+        const osc=audioContext.createOscillator(),gain=audioContext.createGain();
+        osc.type=type; osc.frequency.value=frequency;
+        const start=now+delay;
+        gain.gain.setValueAtTime(Math.max(.001,settings.volume*.07),start);
+        gain.gain.exponentialRampToValueAtTime(.001,start+duration);
+        osc.connect(gain); gain.connect(audioContext.destination);
+        osc.start(start); osc.stop(start+duration+.01);
+      }
+      if ((event==="capture"||event==="check") && typeof navigator!=="undefined" && navigator.vibrate) navigator.vibrate(event==="check"?35:20);
     } catch (_) {}
   }
   function requestComputerMove() {
@@ -182,7 +210,7 @@
   }
   function onSquare(index) {
     const state = current();
-    if (thinking || pendingPromotion || !humanTurn() || gameResult(state).over) return;
+    if (thinking || rotationLock || pendingPromotion || !humanTurn() || gameResult(state).over) return;
     if (selected !== null) {
       const matching = targets.filter(m => m.to === index);
       if (matching.length) {
