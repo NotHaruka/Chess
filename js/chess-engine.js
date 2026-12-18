@@ -195,7 +195,8 @@
     for (const m of moves) nodes+=perft(makeMove(state,m),depth-1);
     return nodes;
   }
-  function insufficientMaterial(board) {
+  function insufficientMaterial(board,powers=[]) {
+    if((powers||[]).some(Boolean))return false;
     const pieces=board.map((p,i)=>p?{p,i}:null).filter(x=>x&&x.p[1]!=="K");
     if (!pieces.length) return true;
     if (pieces.some(x=>["P","R","Q"].includes(x.p[1]))) return false;
