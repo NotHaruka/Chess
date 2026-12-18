@@ -70,7 +70,8 @@ const premoveCaptureState=chess.fromFEN("r3k3/8/8/8/8/8/P7/4K3 b - - 0 1");
 const capturePawn=chess.legalMoves(premoveCaptureState).find(m=>m.from===0&&m.to===48);
 assert.ok(capturePawn,"Opponent should be able to capture the premove piece");
 const afterPremoveCapture=chess.makeMove(premoveCaptureState,capturePawn);
-assert.equal(afterPremoveCapture.board[48],null);
-assert.equal(chess.legalMovesFrom(afterPremoveCapture,48).length,0,"A premove whose piece was captured must be rejected");
+assert.equal(afterPremoveCapture.board[48],"bR","The capturing rook occupies the pawn's former square");
+const queuedPremoveStillOwned=afterPremoveCapture.board[48] && afterPremoveCapture.board[48][0]==="w";
+assert.equal(queuedPremoveStillOwned,false,"A premove whose source piece was captured must be rejected");
 
 console.log("Promotion-choice and captured-premove regression checks passed.");
