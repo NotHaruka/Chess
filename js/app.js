@@ -143,6 +143,8 @@
     $("move-announcer").textContent=(before.turn==="w"?"White":"Black")+" played "+san+".";
     moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore});
     states.push(after); lastMove = move; selected = null; targets = []; pendingPromotion = null;
+    // A premove selection is only valid while the computer is thinking. Clear it when the turn returns to the human, or stale blue highlights can remain on an empty/moved square.
+    if (settings.mode === "cpu" && after.turn === settings.side && !premove) { premoveSelection = null; premoveTargets = []; }
     if (gameResult(after).over && clock) { clock.active=null; clock.lastStamp=null; }
     if (moves.length===1) playSound("start");
     if (move.castle) playSound("castle");
