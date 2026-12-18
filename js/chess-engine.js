@@ -17,7 +17,7 @@
       board[c] = "b"+back[c]; board[8+c] = "bP";
       board[48+c] = "wP"; board[56+c] = "w"+back[c];
     }
-    return { board, powers:Array(64).fill(null), powerUsed:Array(64).fill(false), turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
+    return { board, powers:Array(64).fill(null), powerUsed:Array(64).fill(false), origins:board.map((p,i)=>p?i:null), turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
   }
   function fromFEN(fen) {
     const [placement,turn,rights,ep,half,full] = fen.trim().split(/\s+/);
@@ -29,7 +29,7 @@
         else { board[r*8+c] = (ch===ch.toUpperCase()?"w":"b")+ch.toUpperCase(); c++; }
       }
     });
-    return {board,powers:Array(64).fill(null),powerUsed:Array(64).fill(false),turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
+    return {board,powers:Array(64).fill(null),powerUsed:Array(64).fill(false),origins:board.map((p,i)=>p?i:null),turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
   }
   function kingSquare(board,color) { return board.indexOf(color+"K"); }
 
@@ -143,15 +143,14 @@
     // Active abilities are special moves and still pass through king-safety validation.
     const activeUsed=(state.powerUsed||[])[from]===true;
     if(!activeUsed&&power==="swap"&&type==="N"){
-      for(let to=0;to<64;to++)if(b[to]&&b[to][0]===color&&b[to][1]!=="K")out.push({from,to,ability:"swap"});
+      for(let to=0;to<64;to++)if(b[to]&&b[to][0]===color&&b[to][1]!=="K"&&!(b[to][1]==="P"&&((to>>3)===0||(to>>3)===7)))out.push({from,to,ability:"swap"});
     }
     if(!activeUsed&&power==="escape-hatch"&&type==="K"){
       for(const [dr,dc] of KNIGHT){const rr=r+dr,cc=c+dc;if(inside(rr,cc)){const to=rr*8+cc;if(!b[to]||b[to][0]!==color)out.push({from,to,ability:"escape-hatch"});}}
     }
     if(!activeUsed&&power==="retreat"&&type!=="K"){
-      const homeRow=color==="w"?7:0;
-      const startFile=type==="P"?c:({R:[0,7],N:[1,6],B:[2,5],Q:[3]}[type]||[]).find(file=>file===c);
-      if(startFile!==undefined){const to=homeRow*8+startFile;if(to!==from&&!b[to])out.push({from,to,ability:"retreat"});}
+      const to=(state.origins||[])[from];
+      if(Number.isInteger(to)&&to!==from&&!b[to])out.push({from,to,ability:"retreat"});
     }
     if(!activeUsed&&power==="teleport"&&(type==="B"||type==="N")){
       for(let to=0;to<64;to++)if(!b[to]&&((color==="w"&&(to>>3)>=4)||(color==="b"&&(to>>3)<=3)))out.push({from,to,ability:"teleport"});
@@ -191,29 +190,32 @@
     const board=state.board.slice(),piece=board[move.from],color=piece[0];
     const powers=(state.powers||Array(64).fill(null)).slice();
     const powerUsed=(state.powerUsed||Array(64).fill(false)).slice();
+    const origins=(state.origins||state.board.map((p,i)=>p?i:null)).slice();
     if(move.ability==="swap"){
-      const target=board[move.to],targetPower=powers[move.to],targetUsed=powerUsed[move.to];
+      const target=board[move.to],targetPower=powers[move.to],targetUsed=powerUsed[move.to],targetOrigin=origins[move.to];
       board[move.to]=piece;board[move.from]=target;
       powers[move.to]=powers[move.from];powers[move.from]=targetPower;
       powerUsed[move.to]=true;powerUsed[move.from]=targetUsed;
-      return {...state,board,powers,powerUsed,turn:opposite(color),ep:-1,halfmove:state.halfmove+1,captured:null};
+      origins[move.to]=origins[move.from];origins[move.from]=targetOrigin;
+      return {...state,board,powers,powerUsed,origins,turn:opposite(color),ep:-1,halfmove:state.halfmove+1,captured:null};
     }
     if(move.ability==="disarm"){
       powers[move.to]=null;powerUsed[move.from]=true;
-      return {...state,board,powers,powerUsed,turn:opposite(color),ep:-1,halfmove:state.halfmove+1,captured:null};
+      return {...state,board,powers,powerUsed,origins,turn:opposite(color),ep:-1,halfmove:state.halfmove+1,captured:null};
     }
     let captured=board[move.to];
     board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
-    powers[move.to]=move.promo?null:powers[move.from]; powerUsed[move.to]=move.promo?false:(powerUsed[move.from]||!!move.powerUse||!!move.ability); powers[move.from]=null; powerUsed[move.from]=false;
-    if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; powers[capSq]=null;powerUsed[capSq]=false; }
-    if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; powers[move.to-1]=powers[move.to+1]; powerUsed[move.to-1]=powerUsed[move.to+1]; powers[move.to+1]=null;powerUsed[move.to+1]=false; }
-    if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; powers[move.to+1]=powers[move.to-2]; powerUsed[move.to+1]=powerUsed[move.to-2]; powers[move.to-2]=null;powerUsed[move.to-2]=false; }
+    powers[move.to]=move.promo?null:powers[move.from]; powerUsed[move.to]=move.promo?false:(powerUsed[move.from]||!!move.powerUse||!!move.ability); origins[move.to]=origins[move.from];powers[move.from]=null; powerUsed[move.from]=false;origins[move.from]=null;
+    if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; powers[capSq]=null;powerUsed[capSq]=false;origins[capSq]=null; }
+    if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; powers[move.to-1]=powers[move.to+1]; powerUsed[move.to-1]=powerUsed[move.to+1];origins[move.to-1]=origins[move.to+1];origins[move.to+1]=null; powers[move.to+1]=null;powerUsed[move.to+1]=false; }
+    if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; powers[move.to+1]=powers[move.to-2]; powerUsed[move.to+1]=powerUsed[move.to-2];origins[move.to+1]=origins[move.to-2];origins[move.to-2]=null; powers[move.to-2]=null;powerUsed[move.to-2]=false; }
     const castling={...state.castling};
     if (piece[1]==="K") { castling[color+"K"]=false; castling[color+"Q"]=false; }
     const rookRights={56:"wQ",63:"wK",0:"bQ",7:"bK"};
     if (rookRights[move.from]) castling[rookRights[move.from]]=false;
     if (rookRights[move.to]) castling[rookRights[move.to]]=false;
-    return {board,powers,powerUsed,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
+    if(captured)origins[move.to]=origins[move.from];
+    return {board,powers,powerUsed,origins,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
   }
   function canBeCaptured(state,target,attacker) {
     const victim=state.board[target]; if(!victim||!attacker)return true;
