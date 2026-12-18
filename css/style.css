@@ -183,3 +183,78 @@ aside{width:min(100%,330px);flex:0 1 330px}
   .power-actions button:last-child{grid-column:1/-1}
 }
 @media(prefers-reduced-motion:reduce){.power-option{transition:none}}
+
+
+/* Power draft selection mode: keep the board visible and let clicks pass through. */
+.power-modal.choosing-piece{
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  display:flex;
+  align-items:flex-start;
+  justify-content:center;
+  padding:clamp(12px,2vw,24px);
+  pointer-events:none;
+  background:transparent;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+.power-modal.choosing-piece .power-dialog{
+  width:min(100%,620px);
+  max-height:none;
+  overflow:visible;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  column-gap:18px;
+  row-gap:6px;
+  padding:14px 18px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--bg);
+  color:var(--ink);
+  box-shadow:0 8px 28px rgba(0,0,0,.28);
+  pointer-events:auto;
+}
+.power-modal.choosing-piece .power-dialog h2,
+.power-modal.choosing-piece .power-dialog p{grid-column:1}
+.power-modal.choosing-piece .power-actions{
+  grid-column:2;
+  grid-row:1 / span 3;
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+#board .sq.draft-piece{
+  outline:2px dashed var(--selected);
+  outline-offset:-5px;
+  cursor:pointer;
+}
+#board .sq.draft-piece:hover,
+#board .sq.draft-piece:focus-visible{
+  box-shadow:inset 0 0 0 4px var(--selected);
+  filter:brightness(1.1);
+}
+#board .sq.draft-sel{
+  outline:3px solid var(--selected);
+  outline-offset:-4px;
+  box-shadow:inset 0 0 0 999px rgba(233,194,74,.14);
+}
+@media(max-width:700px){
+  .power-modal.choosing-piece{
+    padding:max(8px,env(safe-area-inset-top)) 8px 8px;
+  }
+  .power-modal.choosing-piece .power-dialog{
+    width:min(100%,560px);
+    grid-template-columns:1fr;
+    gap:7px;
+    padding:11px 13px;
+  }
+  .power-modal.choosing-piece .power-dialog h2,
+  .power-modal.choosing-piece .power-dialog p,
+  .power-modal.choosing-piece .power-actions{grid-column:1;grid-row:auto}
+  .power-modal.choosing-piece .power-actions{justify-content:flex-end}
+}
+@media(hover:none){
+  #board .sq.draft-piece:hover{filter:none}
+}
