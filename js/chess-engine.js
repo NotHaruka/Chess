@@ -115,7 +115,7 @@
     const addPower=to=>{if(inside(to>>3,to&7)&&(!b[to]||b[to][0]!==color))add(to,{powerMove:true});};
     if(power==="sidestep"&&type==="P")for(const dc of [-1,1])if(inside(r,c+dc)&&!b[r*8+c+dc])addPower(r*8+c+dc);
     if(power==="backstabber"&&type==="P")for(const dc of [-1,1]){const rr=r+(color==="w"?1:-1),cc=c+dc;if(inside(rr,cc)){const to=rr*8+cc;if(b[to]&&b[to][0]!==color)addPower(to);}}
-    if(power==="sprinter"&&type==="P"){const d=color==="w"?-1:1,allowed=color==="w"?(r===6||r===5):(r===1||r===2),mid=(r+d)*8+c,to=(r+2*d)*8+c;if(allowed&&inside(r+2*d,c)&&!b[mid]&&!b[to])add(to,{powerMove:true,doubleStep:true});}
+    if(power==="sprinter"&&type==="P"){const d=color==="w"?-1:1,extraRank=color==="w"?5:2,mid=(r+d)*8+c,to=(r+2*d)*8+c;if(r===extraRank&&inside(r+2*d,c)&&!b[mid]&&!b[to])add(to,{powerMove:true,doubleStep:true});}
     if((power==="squire"&&type==="N")||(power==="sidewinder"&&type==="B"))for(const [dr,dc] of ROOK){const rr=r+dr,cc=c+dc;if(inside(rr,cc))addPower(rr*8+cc);}
     if(power==="cornerstone"&&type==="R")for(const [dr,dc] of BISHOP){const rr=r+dr,cc=c+dc;if(inside(rr,cc))addPower(rr*8+cc);}
     if(power==="camel-leap"&&type==="N")for(const [dr,dc] of [[-3,-1],[-3,1],[-1,-3],[-1,3],[1,-3],[1,3],[3,-1],[3,1]]){const rr=r+dr,cc=c+dc;if(inside(rr,cc))addPower(rr*8+cc);}
