@@ -57,9 +57,14 @@
       if(power==="sidewinder"&&type==="B"&&Math.abs(dr)+Math.abs(dc)===1)return true;
       if(power==="cornerstone"&&type==="R"&&Math.abs(dr)===1&&Math.abs(dc)===1)return true;
       if(power==="camel-leap"&&type==="N"&&[[3,1],[1,3]].some(([a,b])=>Math.abs(dr)===a&&Math.abs(dc)===b))return true;
-      if(power==="long-step"&&type==="K"&&Math.max(Math.abs(dr),Math.abs(dc))===2&&Math.abs(dr)<=2&&Math.abs(dc)<=2){
+      if(power==="long-step"&&type==="K"&&[0,2].includes(Math.abs(dr))&&[0,2].includes(Math.abs(dc))&&(dr!==0||dc!==0)){
         const mr=fr+Math.sign(dr),mc=fc+Math.sign(dc);
         if(!board[mr*8+mc])return true;
+      }
+      if(power==="long-bow"&&type==="B"&&Math.abs(dr)===Math.abs(dc)&&dr!==0){
+        const stepR=Math.sign(dr),stepC=Math.sign(dc);let rr=fr+stepR,cc=fc+stepC,clear=true;
+        while(rr!==(sq>>3)&&cc!==(sq&7)){const blocker=board[rr*8+cc];if(blocker&&!(blocker[0]!==by&&blocker[1]==="P")){clear=false;break;}rr+=stepR;cc+=stepC;}
+        if(clear)return true;
       }
       if(power==="sidestep"&&type==="P"&&dr===0&&Math.abs(dc)===1)return true;
       if(power==="backstabber"&&type==="P"&&dr===(by==="w"?1:-1)&&Math.abs(dc)===1)return true;
@@ -109,6 +114,17 @@
           add(to); rr+=dr; cc+=dc;
         }
       }
+      if((state.powers||[])[from]==="long-bow"&&type==="B"){
+        for(const [dr,dc] of BISHOP){let rr=r+dr,cc=c+dc;
+          while(inside(rr,cc)){const to=rr*8+cc,block=b[to];
+            if(!block)add(to,{powerMove:true});
+            else if(block[0]!==color&&block[1]==="P")add(to,{powerMove:true});
+            else {if(block[0]!==color)add(to,{powerMove:true});break;}
+            if(block&&block[1]!=="P")break;
+            rr+=dr;cc+=dc;
+          }
+        }
+      }
     }
     // Passive power-up movement additions; all moves still pass through king-safety validation.
     const power=(state.powers||[])[from];
@@ -139,9 +155,28 @@
     if (rookRights[move.to]) castling[rookRights[move.to]]=false;
     return {board,powers,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
   }
+  function canBeCaptured(state,target,attacker) {
+    const victim=state.board[target]; if(!victim||!attacker)return true;
+    const power=(state.powers||[])[target],type=victim[1],color=victim[0],ar=attacker[1];
+    if(power==="steady-hooves"&&type==="N"&&ar==="P")return false;
+    if(power==="ironclad"&&type==="R"&&(ar==="N"||ar==="B"))return false;
+    if(power==="regent"&&type==="Q"&&ar==="P")return false;
+    if(power==="phalanx"&&type==="P"){
+      const row=target>>3,col=target&7;
+      if([col-1,col+1].some(c=>c>=0&&c<8&&state.board[row*8+c]===color+"P"))return false;
+    }
+    if(ar==="P"){
+      for(let sq=0;sq<64;sq++)if(state.board[sq]===color+"K"&&(state.powers||[])[sq]==="bodyguard"){
+        if(Math.max(Math.abs((sq>>3)-(target>>3)),Math.abs((sq&7)-(target&7)))===1)return false;
+      }
+    }
+    return true;
+  }
   function legalMovesFrom(state,from) {
     const piece=state.board[from]; if (!piece) return [];
     return pseudoMoves(state,from).filter(m=>{
+      const capturedSquare=m.enPassant?m.to+(piece[0]==="w"?8:-8):m.to;
+      if(state.board[capturedSquare]&&!canBeCaptured(state,capturedSquare,piece))return false;
       const next=makeMove(state,m);
       return !isAttacked(next.board,kingSquare(next.board,piece[0]),opposite(piece[0]),next.powers);
     });
@@ -235,5 +270,22 @@
     const actualKiwi=expectedKiwi.map((_,i)=>perft(kiwi,i+1));
     return {passed:actualStart.every((n,i)=>n===expectedStart[i])&&actualKiwi.every((n,i)=>n===expectedKiwi[i]),start:{expected:expectedStart,actual:actualStart},kiwipete:{expected:expectedKiwi,actual:actualKiwi}};
   }
-  root.ChessRules={initialState,fromFEN,squareName,opposite,isAttacked,pseudoMoves,makeMove,legalMovesFrom,legalMoves,inCheck,perft,insufficientMaterial,searchBest,selfTest};
+  const POWER_CATALOG = {
+    sprinter:{name:"Sprinter",pieces:["P"],kind:"passive",strength:"mild",rule:"May double-step from its starting rank or one rank ahead."},
+    sidestep:{name:"Sidestep",pieces:["P"],kind:"passive",strength:"mild",rule:"May move one square sideways into an empty square."},
+    backstabber:{name:"Backstabber",pieces:["P"],kind:"passive",strength:"medium",rule:"May capture diagonally backward."},
+    squire:{name:"Squire",pieces:["N"],kind:"passive",strength:"medium",rule:"May also move one square orthogonally."},
+    sidewinder:{name:"Sidewinder",pieces:["B"],kind:"passive",strength:"medium",rule:"May also move one square orthogonally."},
+    cornerstone:{name:"Cornerstone",pieces:["R"],kind:"passive",strength:"medium",rule:"May also move one square diagonally."},
+    "camel-leap":{name:"Camel Leap",pieces:["N"],kind:"passive",strength:"medium",rule:"May also jump three squares by one."},
+    "long-bow":{name:"Long Bow",pieces:["B"],kind:"passive",strength:"medium",rule:"May slide through enemy pawns."},
+    "early-bloom":{name:"Early Bloom",pieces:["P"],kind:"passive",strength:"medium",rule:"Promotes one rank early."},
+    "long-step":{name:"Long Step",pieces:["K"],kind:"passive",strength:"strong",rule:"May move two squares in a straight or diagonal direction."},
+    phalanx:{name:"Phalanx",pieces:["P"],kind:"passive",strength:"medium",rule:"Cannot be captured while beside a friendly pawn."},
+    "steady-hooves":{name:"Steady Hooves",pieces:["N"],kind:"passive",strength:"mild",rule:"Cannot be captured by pawns."},
+    ironclad:{name:"Ironclad",pieces:["R"],kind:"passive",strength:"medium",rule:"Cannot be captured by knights or bishops."},
+    regent:{name:"Regent",pieces:["Q"],kind:"passive",strength:"mild",rule:"Cannot be captured by pawns."},
+    bodyguard:{name:"Bodyguard",pieces:["K"],kind:"passive",strength:"medium",rule:"Protects adjacent friendly pieces from pawn captures."}
+  };
+  root.ChessRules={initialState,fromFEN,squareName,opposite,isAttacked,pseudoMoves,makeMove,legalMovesFrom,legalMoves,inCheck,perft,insufficientMaterial,searchBest,selfTest,canBeCaptured,POWER_CATALOG};
 })(typeof self!=="undefined"?self:(typeof window!=="undefined"?window:globalThis));
