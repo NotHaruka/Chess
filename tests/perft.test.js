@@ -306,6 +306,7 @@ rallyState.powers[56]="rally";
 const rallyMove=chess.legalMovesFrom(rallyState,56).find(m=>m.ability==="rally");
 assert.ok(rallyMove,"Rally is available on its rook");
 const afterRally=chess.makeMove(rallyState,rallyMove);
+console.log("RALLY DEBUG",rallyMove,rallyState.board.map((p,i)=>p?i+":"+p:null).filter(Boolean),afterRally.board.map((p,i)=>p?i+":"+p:null).filter(Boolean));
 assert.equal(afterRally.board[32],"wP","Rally advances a pawn with a clear square ahead");
 assert.equal(afterRally.board[41],"wP","Rally also advances a pawn from the second rank");
 assert.equal(afterRally.board[56],"wR","Rally leaves the activating rook in place");
