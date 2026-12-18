@@ -5,7 +5,7 @@
   const NAMES = {K:"king",Q:"queen",R:"rook",B:"bishop",N:"knight",P:"pawn"};
   const $ = id => document.getElementById(id);
   const DEFAULT_SETTINGS = {
-    mode:"cpu", side:"w", level:2, timeControl:"untimed",
+    mode:"cpu", side:"w", level:2, timeControl:"untimed", customMinutes:5, customIncrement:0,
     flipMode:"follow", palette:"sage", volume:0.5, fxLevel:"subtle", theme:"system"
   };
   function loadSettings() {
@@ -17,23 +17,97 @@
   let settings = loadSettings();
   let states = [], moves = [], selected = null, targets = [], pendingPromotion = null;
   let lastMove = null, flipped = false, thinking = false, gameId = 0, worker = null;
-  let audioContext = null;
+  let audioContext = null, clock = null, clockInterval = null;
 
   function saveSettings() {
     try { localStorage.setItem("chess-settings", JSON.stringify(settings)); } catch (_) {}
   }
   function applySettings() {
     document.documentElement.dataset.theme = settings.theme === "system" ? "" : settings.theme;
+    document.documentElement.dataset.palette = settings.palette;
     $("mode").value = settings.mode; $("side").value = settings.side;
     $("level").value = String(settings.level); $("flipMode").value = settings.flipMode;
+    $("timeControl").value = settings.timeControl; $("custom-minutes").value = settings.customMinutes;
+    $("custom-increment").value = settings.customIncrement; $("custom-time").hidden = settings.timeControl !== "custom";
     $("palette").value = settings.palette; $("volume").value = settings.volume;
     $("fxLevel").value = settings.fxLevel; $("theme").value = settings.theme;
     $("side").disabled = settings.mode !== "cpu";
     $("level").disabled = settings.mode !== "cpu";
   }
   function current() { return states[states.length-1]; }
+  function timeControlValues() {
+    if (settings.timeControl === "untimed") return {baseMs:0,incrementMs:0};
+    if (settings.timeControl === "custom") return {baseMs:Math.max(1,Number(settings.customMinutes)||5)*60000,incrementMs:Math.max(0,Number(settings.customIncrement)||0)*1000};
+    const [minutes,increment] = settings.timeControl.split("+").map(Number);
+    return {baseMs:minutes*60000,incrementMs:increment*1000};
+  }
+  function newClock() {
+    const values=timeControlValues();
+    return {baseMs:values.baseMs,incrementMs:values.incrementMs,remaining:{w:values.baseMs,b:values.baseMs},active:null,lastStamp:null,whiteOpened:false,blackOpened:false,flagged:null};
+  }
+  function cloneClock(value) { return value ? JSON.parse(JSON.stringify(value)) : null; }
+  function remainingTime(color) {
+    if (!clock) return 0;
+    let value=clock.remaining[color];
+    if (clock.active===color && clock.lastStamp!==null) value-=performance.now()-clock.lastStamp;
+    return Math.max(0,value);
+  }
+  function canStillMate(color) {
+    const pieces=current().board.map((p,i)=>p&&p[0]===color&&p[1]!=="K"?{p,i}:null).filter(Boolean);
+    if (!pieces.length) return false;
+    if (pieces.length===1 && ["B","N"].includes(pieces[0].p[1])) return false;
+    if (pieces.every(x=>x.p[1]==="B") && new Set(pieces.map(x=>((x.i>>3)+(x.i&7))%2)).size===1) return false;
+    return true;
+  }
+  function formatClock(ms) {
+    const seconds=Math.ceil(ms/1000),minutes=Math.floor(seconds/60),rest=seconds%60;
+    if (seconds<10) return "0:0"+seconds;
+    return minutes+":"+String(rest).padStart(2,"0");
+  }
+  function renderClocks() {
+    if (!clock) return;
+    const bottom=flipped?"b":"w",top=bottom==="w"?"b":"w";
+    for (const [id,color] of [["clock-top",top],["clock-bottom",bottom]]) {
+      const el=$(id),remaining=remainingTime(color);
+      el.classList.toggle("active",clock.active===color&&!clock.flagged);
+      el.classList.toggle("low",clock.active===color&&remaining<10000);
+      el.innerHTML='<span class="clock-side">'+(color==="w"?"White":"Black")+'</span><span class="clock-time">'+(clock.baseMs?formatClock(remaining):"—")+'</span>';
+    }
+  }
+  function flagFall(color) {
+    if (!clock || clock.flagged) return;
+    clock.remaining[color]=0; clock.flagged=color; clock.active=null; clock.lastStamp=null;
+    thinking=false; gameId++; render();
+  }
+  function finishClockMove(mover) {
+    if (!clock || !clock.baseMs) return true;
+    const now=performance.now();
+    if (clock.active===mover && clock.lastStamp!==null) {
+      clock.remaining[mover]-=now-clock.lastStamp;
+      if (clock.remaining[mover]<=0) { flagFall(mover); return false; }
+      clock.remaining[mover]+=clock.incrementMs;
+    }
+    if (mover==="w"&&!clock.whiteOpened) {
+      clock.whiteOpened=true; clock.active=null; clock.lastStamp=null;
+    } else if (mover==="b"&&!clock.blackOpened) {
+      clock.blackOpened=true; clock.active="w"; clock.lastStamp=now;
+    } else {
+      clock.active=mover==="w"?"b":"w"; clock.lastStamp=now;
+    }
+    return true;
+  }
+  function tickClocks() {
+    if (!clock || !clock.active || clock.flagged) return;
+    const color=clock.active;
+    if (remainingTime(color)<=0) { flagFall(color); return; }
+    renderClocks();
+  }
   function humanTurn() { return settings.mode === "two" || current().turn === settings.side; }
   function gameResult(state) {
+    if (clock && clock.flagged) {
+      const winner=R.opposite(clock.flagged);
+      return {over:true,text:canStillMate(winner)?(winner==="w"?"White":"Black")+" wins on time.": "Draw on time. The opponent has insufficient mating material."};
+    }
     const legal = R.legalMoves(state), check = R.inCheck(state);
     if (!legal.length) return check
       ? {over:true,text:"Checkmate. "+(state.turn==="w"?"Black":"White")+" wins."}
@@ -55,17 +129,20 @@
   function resetGame() {
     gameId++; thinking = false; pendingPromotion = null;
     if (worker) worker.postMessage({type:"cancel",id:gameId});
-    states = [R.initialState()]; moves = []; selected = null; targets = []; lastMove = null;
+    states = [R.initialState()]; moves = []; selected = null; targets = []; lastMove = null; clock=newClock();
     flipped = settings.mode === "cpu" && settings.flipMode === "follow" && settings.side === "b";
     render(); requestComputerMove();
   }
   function movePiece(move) {
-    const before = current(), after = R.makeMove(before, move);
+    const before = current(), clockBefore=cloneClock(clock);
+    if (!finishClockMove(before.turn)) return;
+    const after = R.makeMove(before, move);
     const san = notation(before, move, after);
-    moves.push({move:{...move},san,captured:after.captured,by:before.turn});
+    moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore});
     states.push(after); lastMove = move; selected = null; targets = []; pendingPromotion = null;
     playMoveSound(after.captured ? "capture" : "move");
     if (settings.mode === "cpu" && settings.flipMode === "follow") flipped = settings.side === "b";
+    if (settings.mode === "two" && settings.flipMode === "auto") flipped = after.turn === "b";
     render(); requestComputerMove();
   }
   function playMoveSound(kind) {
@@ -89,7 +166,7 @@
       catch (_) { $("status").textContent = "Computer engine unavailable. Please use a browser with Web Worker support."; return; }
       worker.onmessage = event => {
         const data = event.data;
-        if (data.id !== gameId) return;
+        if (data.id !== gameId || (clock && clock.flagged)) return;
         thinking = false;
         if (data.error) { $("status").textContent = "Engine error: "+data.error; return; }
         if (data.move) movePiece(data.move);
@@ -97,7 +174,10 @@
       worker.onerror = () => { thinking = false; $("status").textContent = "The computer worker encountered an error."; };
     }
     thinking = true; $("status").textContent = "Computer is thinking…";
-    worker.postMessage({id:gameId,state,level:settings.level});
+    const remaining=clock&&clock.baseMs?remainingTime(state.turn):0;
+    const cap=settings.level===3?2500:settings.level===2?900:300;
+    const timeBudget=remaining?Math.max(100,Math.min(cap,remaining/30+clock.incrementMs)):0;
+    worker.postMessage({id:gameId,state,level:settings.level,timeBudget});
   }
   function onSquare(index) {
     const state = current();
@@ -160,24 +240,29 @@
       li.append(num,white,black); list.appendChild(li);
     }
     list.scrollTop=list.scrollHeight; $("undo").disabled=!moves.length||thinking;
+    renderClocks();
   }
   function undo() {
     if (!moves.length || thinking) return;
     gameId++;
-    states.pop(); moves.pop();
-    if (settings.mode==="cpu" && moves.length && current().turn!==settings.side) { states.pop(); moves.pop(); }
+    let popped=moves.pop(); states.pop(); let restore=popped.clockBefore;
+    if (settings.mode==="cpu" && moves.length && current().turn!==settings.side) { popped=moves.pop(); states.pop(); restore=popped.clockBefore; }
+    if (restore) clock=cloneClock(restore);
     selected=null; targets=[]; pendingPromotion=null; lastMove=moves.length?moves[moves.length-1].move:null;
     render(); requestComputerMove();
   }
   function bindSettings() {
     for (const [id,key,convert] of [
-      ["mode","mode",v=>v],["side","side",v=>v],["level","level",Number],
+      ["mode","mode",v=>v],["side","side",v=>v],["level","level",Number],["timeControl","timeControl",v=>v],
       ["flipMode","flipMode",v=>v],["palette","palette",v=>v],
       ["volume","volume",Number],["fxLevel","fxLevel",v=>v],["theme","theme",v=>v]
     ]) $(id).addEventListener("change",event=>{
       settings[key]=convert(event.target.value); saveSettings(); applySettings();
-      if (key==="mode"||key==="side"||key==="level"||key==="flipMode") resetGame();
+      if (key==="mode"||key==="side"||key==="level"||key==="flipMode"||key==="timeControl") resetGame();
     });
+    $("custom-minutes").addEventListener("change",event=>{settings.customMinutes=Math.max(1,Math.min(180,Number(event.target.value)||5));saveSettings();resetGame();});
+    $("custom-increment").addEventListener("change",event=>{settings.customIncrement=Math.max(0,Math.min(60,Number(event.target.value)||0));saveSettings();resetGame();});
+    $("reset-settings").addEventListener("click",()=>{settings={...DEFAULT_SETTINGS};saveSettings();applySettings();resetGame();});
     $("undo").addEventListener("click",undo);
     $("flip").addEventListener("click",()=>{flipped=!flipped;render();});
     $("new").addEventListener("click",resetGame);
@@ -197,5 +282,7 @@
     testWorker.postMessage({type:"selftest",id:testId});
   }
   applySettings(); bindSettings(); resetGame();
+  if (clockInterval) clearInterval(clockInterval);
+  clockInterval=setInterval(tickClocks,100);
   setTimeout(runSelfTest,250);
 })();
