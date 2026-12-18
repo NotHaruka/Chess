@@ -212,7 +212,7 @@
       for(let sq=0;sq<64;sq++)if(board[sq]&&board[sq][0]!==color&&shieldTurns[sq]>0)shieldTurns[sq]=Math.max(0,shieldTurns[sq]-1);
       // A frozen piece is disabled for exactly its owner's next turn.
       for(let sq=0;sq<64;sq++)if(board[sq]&&board[sq][0]===color)frozen[sq]=false;
-      return {...state,board,powers,powerUsed,origins,shieldTurns,frozen,capturedPieces,turn:opposite(color),ep:-1,halfmove:state.halfmove+1,captured:null,...extra};
+      return {...state,board,powers,powerUsed,origins,shieldTurns,frozen,capturedPieces,turn:opposite(color),ep:-1,halfmove:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured:null,...extra};
     };
     if(move.ability==="bulwark"){shieldTurns[move.from]=3;powerUsed[move.from]=true;return finishAbility();}
     if(move.ability==="freeze"){frozen[move.to]=true;powerUsed[move.from]=true;return finishAbility();}
@@ -245,7 +245,9 @@
       origins[move.to]=origins[move.from];origins[move.from]=targetOrigin;
       shieldTurns[move.to]=shieldTurns[move.from];shieldTurns[move.from]=targetShield;
       frozen[move.to]=frozen[move.from];frozen[move.from]=targetFrozen;
-      return finishAbility();
+      const castling={...state.castling},rookRights={56:"wQ",63:"wK",0:"bQ",7:"bK"};
+      if(rookRights[move.to])castling[rookRights[move.to]]=false;
+      return finishAbility({castling});
     }
     if(move.ability==="disarm"){
       powers[move.to]=null;powerUsed[move.from]=true;
