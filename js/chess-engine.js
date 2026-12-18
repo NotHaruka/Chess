@@ -288,7 +288,7 @@
     }else if(captured&&movingPower==="momentum"&&!movingPowerUsed&&board[move.to]===capturingPiece&&!frozen[move.to]){
       powerUsed[move.to]=true;momentumPending={from:move.to,color};nextTurn=color;
     }
-    const result={board,powers,powerUsed,origins,shieldTurns,frozen,capturedPieces,momentumPending,turn:nextTurn,castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"&&nextTurn!=="b"?1:0),captured:phoenixReturned?null:captured};
+    const result={board,powers,powerUsed,origins,shieldTurns,frozen,capturedPieces,momentumPending,turn:nextTurn,castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:state.momentumPending?state.halfmove:(piece[1]==="P"||captured?0:state.halfmove+1),fullmove:state.fullmove+(color==="b"&&nextTurn!=="b"?1:0),captured:phoenixReturned?null:captured};
     if(momentumPending&&!legalMovesFrom(result,move.to).length){result.momentumPending=null;result.turn=opposite(color);}
     return result;
   }
