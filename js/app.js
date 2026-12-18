@@ -145,6 +145,8 @@
   function tryPremove() {
     if (!premove || settings.mode!=="cpu" || current().turn!==settings.side) return false;
     const queued=premove; premove=null; premoveSelection=null; premoveTargets=[];
+    const sourcePiece=current().board[queued.from];
+    if (!sourcePiece || sourcePiece[0]!==settings.side) { playSound("invalid"); render(); return false; }
     const legal=R.legalMovesFrom(current(),queued.from);
     let move=legal.find(m=>m.to===queued.to);
     if (move && move.promo) move=legal.find(m=>m.to===queued.to&&m.promo==="Q");
