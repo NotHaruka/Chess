@@ -203,3 +203,16 @@ const afterVault=chess.makeMove(vaultState,vaultMove);
 assert.equal(afterVault.board[40],"bN","Vault leaves the crossed enemy piece in place");
 assert.equal(afterVault.powerUsed[32],true,"Vault is marked spent after use");
 console.log("Phase and Vault modifier regression checks passed.");
+
+const phaseAttack=chess.fromFEN("k7/8/8/8/8/P7/8/R3K3 w - - 0 1");
+phaseAttack.powers[56]="phase";
+assert.equal(chess.isAttacked(phaseAttack.board,0,"w",phaseAttack.powers,phaseAttack.powerUsed),true,
+  "An unused Phase rook attacks through one friendly blocker");
+phaseAttack.powerUsed[56]=true;
+assert.equal(chess.isAttacked(phaseAttack.board,0,"w",phaseAttack.powers,phaseAttack.powerUsed),false,
+  "A spent Phase cannot attack through the blocker again");
+const vaultAttack=chess.fromFEN("k7/8/8/8/8/n7/8/R3K3 w - - 0 1");
+vaultAttack.powers[56]="vault";
+assert.equal(chess.isAttacked(vaultAttack.board,0,"w",vaultAttack.powers,vaultAttack.powerUsed),true,
+  "Vault attacks through one enemy blocker");
+console.log("Phase and Vault king-safety regression checks passed.");
