@@ -10,7 +10,7 @@ Plan for the next round of features on the chess page. Nothing here is built yet
 - Move list, captured pieces, undo, flip board, new game
 - Single self-contained HTML file
 
-Not yet verified: the move generator has not been tested against known results (see Phase 0).
+The move generator is verified by automated perft tests in GitHub Actions. Full browser smoke-testing remains documented in `docs/manual-smoke-test.md`.
 
 ## Requested features
 
@@ -61,12 +61,12 @@ Implementation is underway on the `roadmap-phase-0-foundation` branch. The proje
 
 Each palette sets: light square, dark square, selection, last-move tint, move dot, capture glow, check glow, page background, panel, and piece fill and outline for both colors.
 
-- [ ] Palette picker with live swatches in the settings panel
-- [ ] Separate light, dark and system theme choice for the page chrome
-- [ ] Optional piece style choice (solid, outlined) using the current glyphs
-- [ ] Save the choice
+- [x] Palette picker with live swatches in the settings panel
+- [x] Separate light, dark and system theme choice for the page chrome
+- [x] Optional piece style choice (solid, outlined) using the current glyphs
+- [x] Save the choice
 
-**Done when:** switching palettes updates the whole page instantly with no layout shift, and every palette keeps text and pieces readable.
+**Implemented:** all seven palettes, live swatches, page theme modes, piece styles, and persisted choices are available. Browser visual review remains on the release checklist.
 
 ---
 
@@ -97,12 +97,12 @@ Each palette sets: light square, dark square, selection, last-move tint, move do
 
 **Computer opponent and clocks:** the computer also has a clock. Give it a thinking budget based on its time left (for example, remaining time divided by 30, plus most of the increment) and an upper cap per level, so Easy plays quickly and Hard uses its time. Use iterative deepening so it can stop on time with a valid move.
 
-- [ ] Time control picker and custom entry
-- [ ] Clock component and flag-fall handling
-- [ ] Engine time management
-- [ ] Low-time warning (visual now, sound in Phase 3)
+- [x] Time control picker and custom entry
+- [x] Clock component and flag-fall handling
+- [x] Engine time management
+- [x] Low-time warning (visual now, sound in Phase 3)
 
-**Done when:** a 1+0 game against Hard ends correctly on time, clocks stay accurate after a hidden tab, and undo restores times.
+**Implemented:** timestamp-based clocks, increments, timeout handling, engine budgets, low-time warnings, and clock snapshots for undo are in place. Validate a full 1+0 game in the browser using the manual checklist.
 
 ---
 
@@ -123,12 +123,12 @@ Generated live with Web Audio. No files.
 | Win / lose / draw | short rising, falling and neutral phrases |
 | Low time | quiet tick each second under 10 seconds |
 
-- [ ] Create the audio context on the first click or tap (browsers block it earlier)
-- [ ] Volume slider and mute, saved with settings
-- [ ] Vary pitch slightly per move so repeats do not sound mechanical
-- [ ] Optional vibration on mobile for captures and check
+- [x] Create the audio context on the first click or tap (browsers block it earlier)
+- [x] Volume slider and mute, saved with settings
+- [x] Vary pitch slightly per move so repeats do not sound mechanical
+- [x] Optional vibration on mobile for captures and check
 
-**Done when:** every event above has a sound, nothing plays before the first interaction, and mute fully silences the page.
+**Implemented:** generated Web Audio cues cover the listed events; volume zero mutes the page, and capture/check vibration is optional where supported.
 
 ---
 
@@ -151,7 +151,7 @@ Generated live with Web Audio. No files.
 - Optional "tabletop" layout: the top player's clock and labels appear upside down so two people can sit on opposite sides of a tablet.
 - Keep the manual Flip button, which overrides Auto until the next move.
 
-**Done when:** a two-player game rotates after every move with no jump, pieces never appear upside down in normal mode, and animations look right in both orientations.
+**Implemented:** Auto rotation is available in two-player mode, the board uses CSS rotation with upright pieces and coordinate labels, clocks follow the bottom side, and slide animations use board-relative screen coordinates. Tabletop mode remains optional and is not included.
 
 ---
 
@@ -170,12 +170,12 @@ Generated live with Web Audio. No files.
 
 **Note:** premoves matter most in timed games against a fast computer. Add a setting for a minimum computer reply time (for example 0.3 to 1.5 s) so there is a window to premove.
 
-- [ ] Queue storage and validation on turn change
-- [ ] Blue highlight and arrow
-- [ ] Cancel paths and sounds
-- [ ] Clear the premove on undo, new game, or game end
+- [x] Queue storage and validation on turn change
+- [x] Blue highlight and arrow
+- [x] Cancel paths and sounds
+- [x] Clear the premove on undo, new game, or game end
 
-**Done when:** a premoved recapture plays the instant the computer captures, and an invalid premove disappears without breaking the game state.
+**Implemented:** one pseudo-legal premove can be queued against the computer, validated on turn change, auto-queened, cancelled by right-click/Escape/source click, and safely discarded if its piece is captured.
 
 ---
 
@@ -198,16 +198,16 @@ Intensity setting: Off, Subtle, Full. Everything also turns off when the device 
 
 Implementation: a transparent canvas laid over the board for particles, and the Web Animations API for pieces and squares. Cap the particle count so low-end phones stay smooth.
 
-**Done when:** Full mode holds a steady frame rate on a mid-range phone, and Off removes all non-essential motion without hiding any information.
+**Implemented:** capture particles, check glow, castle flash, promotion ring, illegal-move shake, low-time pulse, checkmate finish, and win confetti are intensity-controlled and reduced-motion-aware. Particle counts are capped; phone frame-rate review remains manual.
 
 ---
 
 ## Phase 7: Polish and release checks
 
 - [ ] Layout checks from 360 px wide phones to desktop
-- [ ] Keyboard focus visible everywhere, including the settings panel
-- [ ] Screen-reader announcements for moves, check and game end
-- [ ] Settings reset button
+- [x] Keyboard focus visible everywhere, including the settings panel
+- [x] Screen-reader announcements for moves, check and game end
+- [x] Settings reset button
 - [ ] Full game test pass: castling both sides, en passant, promotion with each piece, stalemate, a timeout, an undo during clocks, a premove cancelled by capture
 
 ---
