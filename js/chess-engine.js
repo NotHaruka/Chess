@@ -250,7 +250,8 @@
       return finishAbility();
     }
     let captured=board[move.to];
-    const capturedPower=powers[move.to],capturedOrigin=origins[move.to],capturingPiece=piece;
+    const captureSquare=move.enPassant?move.to+(color==="w"?8:-8):move.to;
+    const capturedPower=powers[captureSquare],capturedOrigin=origins[captureSquare],capturingPiece=piece;
     board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
     powers[move.to]=move.promo?null:powers[move.from]; powerUsed[move.to]=move.promo?false:(powerUsed[move.from]||!!move.powerUse||!!move.ability); origins[move.to]=origins[move.from];powers[move.from]=null; powerUsed[move.from]=false;origins[move.from]=null;shieldTurns[move.to]=0;shieldTurns[move.from]=0;
     if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; powers[capSq]=null;powerUsed[capSq]=false;origins[capSq]=null; }
@@ -266,7 +267,7 @@
       board[capturedOrigin]=captured;powers[capturedOrigin]="phoenix";powerUsed[capturedOrigin]=true;origins[capturedOrigin]=capturedOrigin;phoenixReturned=true;
     }
     if(captured){
-      capturedPieces[color].push(captured[1]);origins[move.to]=origins[move.from];
+      if(!phoenixReturned)capturedPieces[color].push(captured[1]);origins[move.to]=origins[move.from];
       if(capturedPower==="booby-trap"&&capturingPiece[1]!=="K"){
         board[move.to]=null;powers[move.to]=null;powerUsed[move.to]=false;origins[move.to]=null;shieldTurns[move.to]=0;
         capturedPieces[opposite(color)].push(capturingPiece[1]);
