@@ -137,6 +137,8 @@
     if (!pieces.length) return true;
     if (pieces.some(x=>["P","R","Q"].includes(x.p[1]))) return false;
     if (pieces.length===1) return true;
+    // Two knights cannot checkmate a lone king; this is also a dead position.
+    if (pieces.length===2 && pieces.every(x=>x.p[1]==="N" && x.p[0]===pieces[0].p[0])) return true;
     if (pieces.every(x=>x.p[1]==="B")) {
       const colors=new Set(pieces.map(x=>((x.i>>3)+(x.i&7))%2));
       return colors.size===1;
