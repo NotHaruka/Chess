@@ -250,6 +250,7 @@
       return finishAbility();
     }
     let captured=board[move.to];
+    const capturedPower=powers[move.to],capturedOrigin=origins[move.to],capturingPiece=piece;
     board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
     powers[move.to]=move.promo?null:powers[move.from]; powerUsed[move.to]=move.promo?false:(powerUsed[move.from]||!!move.powerUse||!!move.ability); origins[move.to]=origins[move.from];powers[move.from]=null; powerUsed[move.from]=false;origins[move.from]=null;shieldTurns[move.to]=0;shieldTurns[move.from]=0;
     if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; powers[capSq]=null;powerUsed[capSq]=false;origins[capSq]=null; }
@@ -260,15 +261,30 @@
     const rookRights={56:"wQ",63:"wK",0:"bQ",7:"bK"};
     if (rookRights[move.from]) castling[rookRights[move.from]]=false;
     if (rookRights[move.to]) castling[rookRights[move.to]]=false;
-    if(captured){capturedPieces[color].push(captured[1]);origins[move.to]=origins[move.from];}
+    let phoenixReturned=false;
+    if(captured&&capturedPower==="phoenix"&&Number.isInteger(capturedOrigin)&&!board[capturedOrigin]){
+      board[capturedOrigin]=captured;powers[capturedOrigin]="phoenix";powerUsed[capturedOrigin]=true;origins[capturedOrigin]=capturedOrigin;phoenixReturned=true;
+    }
+    if(captured){
+      capturedPieces[color].push(captured[1]);origins[move.to]=origins[move.from];
+      if(capturedPower==="booby-trap"&&capturingPiece[1]!=="K"){
+        board[move.to]=null;powers[move.to]=null;powerUsed[move.to]=false;origins[move.to]=null;shieldTurns[move.to]=0;
+        capturedPieces[opposite(color)].push(capturingPiece[1]);
+      }else if(capturedPower==="retaliate"){
+        // The capturer is frozen on its owner's next turn.
+        frozen[move.to]=true;
+      }
+    }
     for(let sq=0;sq<64;sq++)if(board[sq]&&board[sq][0]===color)frozen[sq]=false;
+    if(captured&&capturedPower==="retaliate")frozen[move.to]=true;
     for(let sq=0;sq<64;sq++)if(board[sq]&&board[sq][0]!==color&&shieldTurns[sq]>0)shieldTurns[sq]=Math.max(0,shieldTurns[sq]-1);
-    return {board,powers,powerUsed,origins,shieldTurns,frozen,capturedPieces,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
+    return {board,powers,powerUsed,origins,shieldTurns,frozen,capturedPieces,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured:phoenixReturned?null:captured};
   }
   function canBeCaptured(state,target,attacker) {
     const victim=state.board[target]; if(!victim||!attacker)return true;
     if((state.shieldTurns||[])[target]>0)return false;
     const power=(state.powers||[])[target],type=victim[1],color=victim[0],ar=attacker[1];
+    if(power==="booby-trap"&&ar==="K")return false;
     if(power==="steady-hooves"&&type==="N"&&ar==="P")return false;
     if(power==="ironclad"&&type==="R"&&(ar==="N"||ar==="B"))return false;
     if(power==="regent"&&type==="Q"&&ar==="P")return false;
@@ -406,6 +422,9 @@
     freeze:{name:"Freeze",pieces:["B","Q"],kind:"active",strength:"strong",rule:"Once per game, freeze an adjacent enemy piece for its owner's next turn. It still gives check."},
     rally:{name:"Rally",pieces:["R"],kind:"active",strength:"strong",rule:"Once per game, advance every pawn with an empty square ahead by one square; pawns reaching the last rank stay put."},
     resurrect:{name:"Resurrect",pieces:["Q"],kind:"active",strength:"strong",rule:"Once per game, return your most recently captured non-pawn piece to an empty square on your back rank."},
+    "booby-trap":{name:"Booby Trap",pieces:["P","N"],kind:"triggered",strength:"medium",rule:"When captured, it also removes the capturing piece, unless that piece is a king."},
+    retaliate:{name:"Retaliate",pieces:["R"],kind:"triggered",strength:"medium",rule:"When captured, the capturing piece cannot move on its owner's next turn."},
+    phoenix:{name:"Phoenix",pieces:["P","N"],kind:"triggered",strength:"medium",rule:"The first time it is captured, it returns to its starting square if that square is empty."},
     swap:{name:"Swap",pieces:["N"],kind:"active",strength:"medium",rule:"Once per game, switch places with any friendly piece except the king. A pawn cannot be swapped onto its last rank."},
     "escape-hatch":{name:"Escape Hatch",pieces:["K"],kind:"active",strength:"medium",rule:"Once per game, move like a knight to an empty or enemy square."},
     retreat:{name:"Retreat",pieces:["P","N","B","R","Q"],kind:"active",strength:"mild",rule:"Once per game, return this piece to its starting square if empty."},
