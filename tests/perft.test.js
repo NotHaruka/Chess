@@ -8,11 +8,6 @@ const start = chess.initialState();
 const kiwi = chess.fromFEN("r3k2r/p1ppqpb1/bn2pnp1/2pP4/1p2P3/2N2N2/PPQBBPPP/R3K2R w KQkq - 0 1");
 
 const startExpected = [20, 400, 8902, 197281];
-const divide = chess.legalMoves(start).map(move => ({
-  move: chess.squareName(move.from) + chess.squareName(move.to),
-  nodes: chess.perft(chess.makeMove(start, move), 2)
-}));
-console.log("Start-position depth-3 divide:", JSON.stringify(divide));
 const kiwiExpected = [48, 2039, 97862];
 
 startExpected.forEach((expected, index) => {
