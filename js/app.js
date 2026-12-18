@@ -344,6 +344,16 @@
     board.classList.toggle("flipped",flipped);
     board.innerHTML = "";
     const checkedKing = R.inCheck(state) ? state.board.indexOf(state.turn+"K") : -1;
+    const arrow=$("premove-arrow");
+    if (premove && arrow) {
+      const stageRect=$("board-stage").getBoundingClientRect();
+      const fromRect=board.querySelector('[data-square="'+premove.from+'"]').getBoundingClientRect();
+      const toRect=board.querySelector('[data-square="'+premove.to+'"]').getBoundingClientRect();
+      const x1=fromRect.left+fromRect.width/2-stageRect.left,y1=fromRect.top+fromRect.height/2-stageRect.top;
+      const x2=toRect.left+toRect.width/2-stageRect.left,y2=toRect.top+toRect.height/2-stageRect.top;
+      arrow.style.display="block";arrow.style.left=x1+"px";arrow.style.top=y1+"px";
+      arrow.style.width=Math.hypot(x2-x1,y2-y1)+"px";arrow.style.transform="rotate("+Math.atan2(y2-y1,x2-x1)+"rad)";
+    } else if (arrow) arrow.style.display="none";
     for (let index=0;index<64;index++) {
       const piece = state.board[index], row=index>>3, col=index&7;
       const square = document.createElement("button");
