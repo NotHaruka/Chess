@@ -1,0 +1,197 @@
+/* Chess rules and move generation. Board indexes: a8 = 0, h1 = 63. */
+(function (root) {
+  "use strict";
+  const FILES = "abcdefgh";
+  const KNIGHT = [[-2,-1],[-2,1],[-1,-2],[-1,1],[1,-2],[1,1],[2,-1],[2,1]];
+  const KING = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  const ROOK = [[-1,0],[1,0],[0,-1],[0,1]];
+  const BISHOP = [[-1,-1],[-1,1],[1,-1],[1,1]];
+  const VALUES = { P:100, N:320, B:330, R:500, Q:900, K:0 };
+  const inside = (r,c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+  const opposite = c => c === "w" ? "b" : "w";
+  const squareName = i => FILES[i & 7] + (8 - (i >> 3));
+
+  function initialState() {
+    const board = Array(64).fill(null), back = "RNBQKBNR";
+    for (let c=0;c<8;c++) {
+      board[c] = "b"+back[c]; board[8+c] = "bP";
+      board[48+c] = "wP"; board[56+c] = "w"+back[c];
+    }
+    return { board, turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
+  }
+  function fromFEN(fen) {
+    const [placement,turn,rights,ep,half,full] = fen.trim().split(/\s+/);
+    const board = Array(64).fill(null);
+    placement.split("/").forEach((rank,r) => {
+      let c=0;
+      for (const ch of rank) {
+        if (/\d/.test(ch)) c += Number(ch);
+        else { board[r*8+c] = (ch===ch.toUpperCase()?"w":"b")+ch.toUpperCase(); c++; }
+      }
+    });
+    return {board,turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
+  }
+  function kingSquare(board,color) { return board.indexOf(color+"K"); }
+
+  function isAttacked(board,sq,by) {
+    if (sq < 0) return false;
+    const r=sq>>3,c=sq&7, pawnRow=r+(by==="w"?1:-1);
+    for (const dc of [-1,1]) if (inside(pawnRow,c+dc)&&board[pawnRow*8+c+dc]===by+"P") return true;
+    for (const [dr,dc] of KNIGHT) if (inside(r+dr,c+dc)&&board[(r+dr)*8+c+dc]===by+"N") return true;
+    for (const [dr,dc] of KING) if (inside(r+dr,c+dc)&&board[(r+dr)*8+c+dc]===by+"K") return true;
+    for (const [dirs,pieces] of [[ROOK,["R","Q"]],[BISHOP,["B","Q"]]]) {
+      for (const [dr,dc] of dirs) {
+        let rr=r+dr,cc=c+dc;
+        while (inside(rr,cc)) {
+          const p=board[rr*8+cc];
+          if (p) { if (p[0]===by&&pieces.includes(p[1])) return true; break; }
+          rr+=dr; cc+=dc;
+        }
+      }
+    }
+    return false;
+  }
+  function pseudoMoves(state,from) {
+    const b=state.board,p=b[from]; if (!p) return [];
+    const color=p[0],type=p[1],r=from>>3,c=from&7,out=[];
+    const add=(to,extra={})=>out.push({from,to,...extra});
+    if (type==="P") {
+      const d=color==="w"?-1:1, nr=r+d;
+      const addPawn=(to,extra={})=>{
+        if ((to>>3)===0||(to>>3)===7) for (const promo of ["Q","R","B","N"]) add(to,{...extra,promo});
+        else add(to,extra);
+      };
+      if (inside(nr,c)&&!b[nr*8+c]) {
+        addPawn(nr*8+c);
+        const start=color==="w"?6:1;
+        if (r===start&&!b[(r+2*d)*8+c]) add((r+2*d)*8+c);
+      }
+      for (const dc of [-1,1]) if (inside(nr,c+dc)) {
+        const to=nr*8+c+dc;
+        if (b[to]&&b[to][0]!==color) addPawn(to);
+        else if (to===state.ep) add(to,{enPassant:true});
+      }
+    } else if (type==="N"||type==="K") {
+      for (const [dr,dc] of (type==="N"?KNIGHT:KING)) {
+        const rr=r+dr,cc=c+dc;
+        if (inside(rr,cc)) { const to=rr*8+cc; if (!b[to]||b[to][0]!==color) add(to); }
+      }
+      if (type==="K") {
+        const home=color==="w"?60:4,enemy=opposite(color);
+        if (from===home&&!isAttacked(b,home,enemy)) {
+          const k=color+"K",q=color+"Q";
+          if (state.castling[k]&&!b[home+1]&&!b[home+2]&&b[home+3]===color+"R"&&!isAttacked(b,home+1,enemy)&&!isAttacked(b,home+2,enemy)) add(home+2,{castle:"K"});
+          if (state.castling[q]&&!b[home-1]&&!b[home-2]&&!b[home-3]&&b[home-4]===color+"R"&&!isAttacked(b,home-1,enemy)&&!isAttacked(b,home-2,enemy)) add(home-2,{castle:"Q"});
+        }
+      }
+    } else {
+      const dirs=type==="R"?ROOK:type==="B"?BISHOP:ROOK.concat(BISHOP);
+      for (const [dr,dc] of dirs) {
+        let rr=r+dr,cc=c+dc;
+        while (inside(rr,cc)) {
+          const to=rr*8+cc;
+          if (b[to]) { if (b[to][0]!==color) add(to); break; }
+          add(to); rr+=dr; cc+=dc;
+        }
+      }
+    }
+    return out;
+  }
+  function makeMove(state,move) {
+    const board=state.board.slice(),piece=board[move.from],color=piece[0];
+    let captured=board[move.to];
+    board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
+    if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; }
+    if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; }
+    if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; }
+    const castling={...state.castling};
+    if (piece[1]==="K") { castling[color+"K"]=false; castling[color+"Q"]=false; }
+    const rookRights={56:"wQ",63:"wK",0:"bQ",7:"bK"};
+    if (rookRights[move.from]) castling[rookRights[move.from]]=false;
+    if (rookRights[move.to]) castling[rookRights[move.to]]=false;
+    return {board,turn:opposite(color),castling,ep:piece[1]==="P"&&Math.abs(move.to-move.from)===16?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured};
+  }
+  function legalMovesFrom(state,from) {
+    const piece=state.board[from]; if (!piece) return [];
+    return pseudoMoves(state,from).filter(m=>{
+      const next=makeMove(state,m);
+      return !isAttacked(next.board,kingSquare(next.board,piece[0]),opposite(piece[0]));
+    });
+  }
+  function legalMoves(state) {
+    const out=[];
+    for (let i=0;i<64;i++) if (state.board[i]&&state.board[i][0]===state.turn) out.push(...legalMovesFrom(state,i));
+    return out;
+  }
+  function inCheck(state,color=state.turn) { return isAttacked(state.board,kingSquare(state.board,color),opposite(color)); }
+  function perft(state,depth) {
+    if (depth===0) return 1;
+    const moves=legalMoves(state);
+    if (depth===1) return moves.length;
+    let nodes=0;
+    for (const m of moves) nodes+=perft(makeMove(state,m),depth-1);
+    return nodes;
+  }
+  function insufficientMaterial(board) {
+    const pieces=board.map((p,i)=>p?{p,i}:null).filter(x=>x&&x.p[1]!=="K");
+    if (!pieces.length) return true;
+    if (pieces.some(x=>["P","R","Q"].includes(x.p[1]))) return false;
+    if (pieces.length===1) return true;
+    if (pieces.every(x=>x.p[1]==="B")) {
+      const colors=new Set(pieces.map(x=>((x.i>>3)+(x.i&7))%2));
+      return colors.size===1;
+    }
+    return false;
+  }
+  function evaluate(state) {
+    let score=0;
+    for (let i=0;i<64;i++) {
+      const p=state.board[i]; if (!p) continue;
+      const r=i>>3,c=i&7,center=7-(Math.abs(3.5-r)+Math.abs(3.5-c));
+      let v=VALUES[p[1]];
+      if ("NB".includes(p[1])) v+=center*5;
+      if (p[1]==="P") v+=(p[0]==="w"?6-r:r-1)*6;
+      score += p[0]==="w"?v:-v;
+    }
+    return state.turn==="w"?score:-score;
+  }
+  function orderMoves(state,moves) {
+    return moves.sort((a,b)=>{
+      const score=m=>((state.board[m.to]?10*VALUES[state.board[m.to][1]]-VALUES[state.board[m.from][1]]/10:0)+(m.promo?800:0));
+      return score(b)-score(a);
+    });
+  }
+  function searchBest(state,maxDepth) {
+    function negamax(s,d,alpha,beta) {
+      const moves=legalMoves(s);
+      if (!moves.length) return inCheck(s)?-100000-d:0;
+      if (d===0) return evaluate(s);
+      let best=-Infinity;
+      for (const m of orderMoves(s,moves)) {
+        const score=-negamax(makeMove(s,m),d-1,-beta,-alpha);
+        if (score>best) best=score;
+        if (score>alpha) alpha=score;
+        if (alpha>=beta) break;
+      }
+      return best;
+    }
+    let bestMove=null;
+    for (let depth=1;depth<=maxDepth;depth++) {
+      let alpha=-Infinity,best=-Infinity;
+      for (const m of orderMoves(state,legalMoves(state))) {
+        const score=-negamax(makeMove(state,m),depth-1,-Infinity,-alpha);
+        if (score>best) {best=score;bestMove=m;}
+        if (score>alpha) alpha=score;
+      }
+    }
+    return bestMove;
+  }
+  function selfTest() {
+    const start=initialState(), kiwi=fromFEN("r3k2r/p1ppqpb1/bn2pnp1/2pP4/1p2P3/2N2N2/PPQBBPPP/R3K2R w KQkq - 0 1");
+    const expectedStart=[20,400,8902,197281],expectedKiwi=[48,2039,97862];
+    const actualStart=expectedStart.map((_,i)=>perft(start,i+1));
+    const actualKiwi=expectedKiwi.map((_,i)=>perft(kiwi,i+1));
+    return {passed:actualStart.every((n,i)=>n===expectedStart[i])&&actualKiwi.every((n,i)=>n===expectedKiwi[i]),start:{expected:expectedStart,actual:actualStart},kiwipete:{expected:expectedKiwi,actual:actualKiwi}};
+  }
+  root.ChessRules={initialState,fromFEN,squareName,opposite,isAttacked,pseudoMoves,makeMove,legalMovesFrom,legalMoves,inCheck,perft,insufficientMaterial,searchBest,selfTest};
+})(typeof self!=="undefined"?self:window);
