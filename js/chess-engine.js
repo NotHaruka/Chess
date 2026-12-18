@@ -17,7 +17,7 @@
       board[c] = "b"+back[c]; board[8+c] = "bP";
       board[48+c] = "wP"; board[56+c] = "w"+back[c];
     }
-    return { board, powers:Array(64).fill(null), powerUsed:Array(64).fill(false), origins:board.map((p,i)=>p?i:null), shieldTurns:Array(64).fill(0), frozen:Array(64).fill(false), capturedPieces:{w:[],b:[]}, turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
+    return { board, powers:Array(64).fill(null), powerUsed:Array(64).fill(false), origins:board.map((p,i)=>p?i:null), shieldTurns:Array(64).fill(0), frozen:Array(64).fill(false), capturedPieces:{w:[],b:[]}, momentumPending:null, turn:"w", castling:{wK:true,wQ:true,bK:true,bQ:true}, ep:-1, halfmove:0, fullmove:1 };
   }
   function fromFEN(fen) {
     const [placement,turn,rights,ep,half,full] = fen.trim().split(/\s+/);
@@ -29,7 +29,7 @@
         else { board[r*8+c] = (ch===ch.toUpperCase()?"w":"b")+ch.toUpperCase(); c++; }
       }
     });
-    return {board,powers:Array(64).fill(null),powerUsed:Array(64).fill(false),origins:board.map((p,i)=>p?i:null),shieldTurns:Array(64).fill(0),frozen:Array(64).fill(false),capturedPieces:{w:[],b:[]},turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
+    return {board,powers:Array(64).fill(null),powerUsed:Array(64).fill(false),origins:board.map((p,i)=>p?i:null),shieldTurns:Array(64).fill(0),frozen:Array(64).fill(false),capturedPieces:{w:[],b:[]},momentumPending:null,turn,castling:{wK:rights.includes("K"),wQ:rights.includes("Q"),bK:rights.includes("k"),bQ:rights.includes("q")},ep:ep==="-"?-1:(8-Number(ep[1]))*8+FILES.indexOf(ep[0]),halfmove:Number(half||0),fullmove:Number(full||1)};
   }
   function kingSquare(board,color) { return board.indexOf(color+"K"); }
 
@@ -87,6 +87,7 @@
     const b=state.board,p=b[from]; if (!p) return [];
     const color=p[0],type=p[1],r=from>>3,c=from&7,out=[];
     const power=(state.powers||[])[from];
+    if(state.momentumPending&&state.momentumPending.from!==from)return [];
     const add=(to,extra={})=>out.push({from,to,...extra});
     if (type==="P") {
       const d=color==="w"?-1:1, nr=r+d;
@@ -195,6 +196,7 @@
     if(power==="camel-leap"&&type==="N")for(const [dr,dc] of [[-3,-1],[-3,1],[-1,-3],[-1,3],[1,-3],[1,3],[3,-1],[3,1]]){const rr=r+dr,cc=c+dc;if(inside(rr,cc))addPower(rr*8+cc);}
     if(power==="long-step"&&type==="K")for(const [dr,dc] of KING){const rr=r+2*dr,cc=c+2*dc,mr=r+dr,mc=c+dc;if(inside(rr,cc)&&!b[mr*8+mc])addPower(rr*8+cc);}
     if(power==="early-bloom"&&type==="P"){const target=color==="w"?1:6;for(let i=out.length-1;i>=0;i--){const m=out[i];if((m.to>>3)===target&&!m.promo){out.splice(i,1);for(const promo of ["Q","R","B","N"])out.push({...m,promo});}}}
+    if(state.momentumPending)return out.filter(m=>!b[m.to]&&!m.enPassant&&!m.castle&&!m.ability);
     return out;
   }
   function makeMove(state,move) {
@@ -252,6 +254,7 @@
     let captured=board[move.to];
     const captureSquare=move.enPassant?move.to+(color==="w"?8:-8):move.to;
     const capturedPower=powers[captureSquare],capturedOrigin=origins[captureSquare],capturingPiece=piece;
+    const movingPower=powers[move.from],movingPowerUsed=powerUsed[move.from]===true;
     board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
     powers[move.to]=move.promo?null:powers[move.from]; powerUsed[move.to]=move.promo?false:(powerUsed[move.from]||!!move.powerUse||!!move.ability); origins[move.to]=origins[move.from];powers[move.from]=null; powerUsed[move.from]=false;origins[move.from]=null;shieldTurns[move.to]=0;shieldTurns[move.from]=0;
     if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; powers[capSq]=null;powerUsed[capSq]=false;origins[capSq]=null; }
@@ -279,7 +282,15 @@
     for(let sq=0;sq<64;sq++)if(board[sq]&&board[sq][0]===color)frozen[sq]=false;
     if(captured&&capturedPower==="retaliate")frozen[move.to]=true;
     for(let sq=0;sq<64;sq++)if(board[sq]&&board[sq][0]!==color&&shieldTurns[sq]>0)shieldTurns[sq]=Math.max(0,shieldTurns[sq]-1);
-    return {board,powers,powerUsed,origins,shieldTurns,frozen,capturedPieces,turn:opposite(color),castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"?1:0),captured:phoenixReturned?null:captured};
+    let momentumPending=null,nextTurn=opposite(color);
+    if(state.momentumPending){
+      momentumPending=null;
+    }else if(captured&&movingPower==="momentum"&&!movingPowerUsed&&board[move.to]===capturingPiece&&!frozen[move.to]){
+      powerUsed[move.to]=true;momentumPending={from:move.to,color};nextTurn=color;
+    }
+    const result={board,powers,powerUsed,origins,shieldTurns,frozen,capturedPieces,momentumPending,turn:nextTurn,castling,ep:piece[1]==="P"&&(move.doubleStep||Math.abs(move.to-move.from)===16)?(move.from+move.to)>>1:-1,halfmove:piece[1]==="P"||captured?0:state.halfmove+1,fullmove:state.fullmove+(color==="b"&&nextTurn!=="b"?1:0),captured:phoenixReturned?null:captured};
+    if(momentumPending&&!legalMovesFrom(result,move.to).length){result.momentumPending=null;result.turn=opposite(color);}
+    return result;
   }
   function canBeCaptured(state,target,attacker) {
     const victim=state.board[target]; if(!victim||!attacker)return true;
@@ -303,6 +314,7 @@
   function legalMovesFrom(state,from) {
     const piece=state.board[from]; if (!piece) return [];
     if((state.frozen||[])[from])return [];
+    if(state.momentumPending&&state.momentumPending.from!==from)return [];
     return pseudoMoves(state,from).filter(m=>{
       const capturedSquare=m.enPassant?m.to+(piece[0]==="w"?8:-8):m.to;
       if(state.board[capturedSquare]&&!m.ability&&!canBeCaptured(state,capturedSquare,piece))return false;
@@ -418,6 +430,7 @@
     ironclad:{name:"Ironclad",pieces:["R"],kind:"passive",strength:"medium",rule:"Cannot be captured by knights or bishops."},
     regent:{name:"Regent",pieces:["Q"],kind:"passive",strength:"mild",rule:"Cannot be captured by pawns."},
     bodyguard:{name:"Bodyguard",pieces:["K"],kind:"passive",strength:"medium",rule:"Protects adjacent friendly pieces from pawn captures."},
+    momentum:{name:"Momentum",pieces:["N"],kind:"compound-move",strength:"strong",rule:"Once per game, after this knight captures, it may move again immediately without capturing. Both moves count as one turn."},
     bulwark:{name:"Bulwark",pieces:["R","B"],kind:"active",strength:"medium",rule:"Once per game, this piece cannot be captured until it moves or three enemy turns pass."},
     reinforce:{name:"Reinforce",pieces:["R"],kind:"active",strength:"medium",rule:"Once per game, place one of your captured pawns on an empty square of your second rank."},
     freeze:{name:"Freeze",pieces:["B","Q"],kind:"active",strength:"strong",rule:"Once per game, freeze an adjacent enemy piece for its owner's next turn. It still gives check."},
