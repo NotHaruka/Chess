@@ -36,12 +36,12 @@ Implementation is underway on the `roadmap-phase-0-foundation` branch. The proje
 
 **Why:** every later feature depends on a trustworthy rules engine and a responsive page.
 
-- [ ] Add a perft self-test for the move generator (counts of positions reached at a given depth). Known values: start position gives 20, 400, 8,902, 197,281 at depths 1 to 4. The "Kiwipete" position gives 48, 2,039, 97,862 at depths 1 to 3. Any mismatch means a rules bug.
-- [ ] Move the computer search into a Web Worker, or split it into time-boxed slices if workers are blocked on the hosted page. Test this early.
-- [ ] Add a settings object (`mode`, `side`, `level`, `timeControl`, `flipMode`, `palette`, `volume`, `fxLevel`) and one settings panel.
-- [ ] Render squares in a fixed order and flip the board with CSS instead of re-indexing the squares. This makes the rotation animation in Phase 4 possible. Slide animations must then account for the rotation.
+- [x] Add a perft self-test for the move generator (counts of positions reached at a given depth). Known values: start position gives 20, 400, 8,902, 197,281 at depths 1 to 4. The "Kiwipete" position gives 48, 2,039, 97,862 at depths 1 to 3. Any mismatch means a rules bug.
+- [x] Move the computer search into a Web Worker, or split it into time-boxed slices if workers are blocked on the hosted page. Test this early.
+- [x] Add a settings object (`mode`, `side`, `level`, `timeControl`, `flipMode`, `palette`, `volume`, `fxLevel`) and one settings panel.
+- [x] Render squares in a fixed order and flip the board with CSS instead of re-indexing the squares. This makes the rotation animation in Phase 4 possible. Slide animations must then account for the rotation.
 
-**Done when:** perft numbers match, and Hard mode no longer freezes the page.
+**Done:** the perft regression suite passes in GitHub Actions, and the computer search runs in a Web Worker rather than on the UI thread. The hosted page still needs a quick manual browser smoke-test after deployment.
 
 ---
 
