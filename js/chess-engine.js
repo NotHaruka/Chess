@@ -187,7 +187,7 @@
     return bestMove;
   }
   function selfTest() {
-    const start=initialState(), kiwi=fromFEN("r3k2r/p1ppqpb1/bn2pnp1/2pP4/1p2P3/2N2N2/PPQBBPPP/R3K2R w KQkq - 0 1");
+    const start=initialState(), kiwi=fromFEN("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
     const expectedStart=[20,400,8902,197281],expectedKiwi=[48,2039,97862];
     const actualStart=expectedStart.map((_,i)=>perft(start,i+1));
     const actualKiwi=expectedKiwi.map((_,i)=>perft(kiwi,i+1));
