@@ -6,7 +6,7 @@ This document is the design reference for the prototype. The passive set and Pha
 
 ## Implementation status
 
-Implemented in the current game: all 15 passive powers, Phase, Vault, and the first five active abilities (Swap, Escape Hatch, Retreat, Teleport, and Disarm). The remaining active abilities, Momentum, triggered powers, and Grace passives are not yet implemented. Do not treat a catalog entry as complete until its effect and regression tests are present.
+Implemented in the current game: all 15 passive powers, Phase, Vault, all 10 active abilities, Momentum, and all three capture-triggered powers. Grace passives are not yet implemented. Lancer remains intentionally excluded because the design notes flag it as potentially dominant. Do not treat a catalog entry as complete until its effect and regression tests are present.
 
 ## 1. Goals and non-goals
 
