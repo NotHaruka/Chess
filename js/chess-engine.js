@@ -145,9 +145,9 @@
     let captured=board[move.to];
     board[move.to]=move.promo?color+move.promo:piece; board[move.from]=null;
     powers[move.to]=move.promo?null:powers[move.from]; powers[move.from]=null;
-    if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; }
-    if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; }
-    if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; }
+    if (move.enPassant) { const capSq=move.to+(color==="w"?8:-8); captured=board[capSq]; board[capSq]=null; powers[capSq]=null; }
+    if (move.castle==="K") { board[move.to-1]=board[move.to+1]; board[move.to+1]=null; powers[move.to-1]=powers[move.to+1]; powers[move.to+1]=null; }
+    if (move.castle==="Q") { board[move.to+1]=board[move.to-2]; board[move.to-2]=null; powers[move.to+1]=powers[move.to-2]; powers[move.to-2]=null; }
     const castling={...state.castling};
     if (piece[1]==="K") { castling[color+"K"]=false; castling[color+"Q"]=false; }
     const rookRights={56:"wQ",63:"wK",0:"bQ",7:"bK"};
