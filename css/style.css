@@ -102,3 +102,9 @@ body[data-fx="off"] #board{transition:none}
 body[data-fx="off"] .clock.low .clock-time{animation:none}
 @keyframes lowPulse{0%,100%{opacity:1}50%{opacity:.55}}
 @media(prefers-reduced-motion:reduce){.clock.low .clock-time,.sq.toppled .pc{animation:none!important;transition:none!important}}
+
+body[data-piece-style="solid"] .pc{-webkit-text-stroke:0;text-shadow:0 1px 1px rgba(0,0,0,.18)}
+.palette-swatches{display:flex;gap:6px;justify-content:flex-end}
+.palette-swatches span{width:22px;height:22px;border:1px solid var(--line);border-radius:3px;background:var(--sq-light)}
+.palette-swatches span:nth-child(2){background:var(--sq-dark)}
+.palette-swatches span:nth-child(3){background:var(--selected)}
