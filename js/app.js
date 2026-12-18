@@ -19,7 +19,7 @@
   let lastMove = null, flipped = false, thinking = false, gameId = 0, worker = null;
   let audioContext = null, clock = null, clockInterval = null, lastLowTick = -1, rotationLock = false;
   let premove = null, premoveSelection = null, premoveTargets = [], thinkingStarted = 0;
-  let drafting=false, draftSide="w", draftPass=false, draftSelectedSquare=null;
+  let drafting=false, draftSide="w", draftPass=false, draftSelectedSquare=null, abilityMode=false;
   let draftAssignments=Array(64).fill(null), draftLoadouts={w:null,b:null};
 
   function saveSettings() {
@@ -108,9 +108,10 @@
       : {over:true,text:"Stalemate. The game is a draw."};
     if (state.halfmove >= 100) return {over:true,text:"Draw by the fifty-move rule."};
     if (R.insufficientMaterial(state.board,state.powers)) return {over:true,text:"Draw. Neither side has enough material to checkmate."};
-    return {over:false,text:(check?"Check. ":"")+(state.turn==="w"?"White":"Black")+" to move."};
+    return {over:false,text:state.momentumPending?"Momentum! Move the same knight again without capturing.":(check?"Check. ":"")+(state.turn==="w"?"White":"Black")+" to move."};
   }
   function notation(before, move, after) {
+    if(move.ability)return (before.board[move.from][1]+"*"+move.ability+"→"+R.squareName(move.to));
     if (move.castle) return move.castle === "K" ? "O-O" : "O-O-O";
     const piece = before.board[move.from], captured = before.board[move.to] || move.enPassant;
     let text = piece[1] === "P" ? (captured ? R.squareName(move.from)[0] : "") : piece[1];
@@ -142,12 +143,13 @@
   }
   function movePiece(move) {
     const before = current(), clockBefore=cloneClock(clock), movingPiece=before.board[move.from];
-    if (!finishClockMove(before.turn)) return;
+    abilityMode=false;
     const after = R.makeMove(before, move);
+    if(after.turn!==before.turn&&!finishClockMove(before.turn))return;
     const san = notation(before, move, after);
     $("move-announcer").textContent=(before.turn==="w"?"White":"Black")+" played "+san+".";
-    moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore});
-    states.push(after); lastMove = move; selected = null; targets = []; pendingPromotion = null;
+    moves.push({move:{...move},san,captured:after.captured,by:before.turn,clockBefore,momentumStart:!!after.momentumPending,momentumEnd:!!before.momentumPending});
+    states.push(after); lastMove = move; selected = after.momentumPending?after.momentumPending.from:null; targets = selected===null?[]:R.legalMovesFrom(after,selected); pendingPromotion = null;
     // A premove selection is only valid while the computer is thinking. Clear it when the turn returns to the human, or stale blue highlights can remain on an empty/moved square.
     if (settings.mode === "cpu" && after.turn === settings.side && !premove) { premoveSelection = null; premoveTargets = []; }
     if (gameResult(after).over && clock) { clock.active=null; clock.lastStamp=null; }
@@ -265,8 +267,9 @@
       handlePremoveSquare(index,state); return;
     }
     if (thinking || rotationLock || pendingPromotion || !humanTurn() || gameResult(state).over) return;
+    if(state.momentumPending&&index!==state.momentumPending.from&&selected===null)return;
     if (selected !== null) {
-      const matching = targets.filter(m => m.to === index);
+      const matching = targets.filter(m => m.to === index && (!!m.ability===abilityMode));
       if (matching.length) {
         if (matching[0].promo) { pendingPromotion = matching; render(); return; }
         movePiece(matching[0]); return;
@@ -277,9 +280,10 @@
         playSound("invalid");
       }
     }
+    if(state.momentumPending&&index!==state.momentumPending.from){render();return;}
     if (state.board[index] && state.board[index][0] === state.turn && index !== selected) {
-      selected = index; targets = R.legalMovesFrom(state,index);
-    } else { selected = null; targets = []; }
+      selected = index; abilityMode=false; targets = R.legalMovesFrom(state,index);
+    } else { selected = null; targets = []; abilityMode=false; }
     render();
   }
   function handlePremoveSquare(index,state) {
@@ -290,7 +294,7 @@
       if (hit) { premove={from:premoveSelection,to:index}; premoveSelection=null; premoveTargets=[]; playSound("premove"); render(); return; }
     }
     if (state.board[index] && state.board[index][0]===settings.side) {
-      premove=null; premoveSelection=index; premoveTargets=R.pseudoMoves(state,index);
+      premove=null; premoveSelection=index; premoveTargets=R.pseudoMoves(state,index).filter(m=>!m.ability);
     } else { premoveSelection=null; premoveTargets=[]; }
     render();
   }
@@ -424,6 +428,20 @@
     actions.append(random,clear,ready);dialog.appendChild(actions);
     panel.appendChild(dialog);
   }
+  function renderPowerActions(){
+    const panel=$("power-actions");if(!panel)return;panel.innerHTML="";
+    if(selected===null)return;
+    const state=current(),power=(state.powers||[])[selected],definition=R.POWER_CATALOG[power];
+    if(!definition||definition.kind!=="active")return;
+    const used=(state.powerUsed||[])[selected]===true;
+    const button=document.createElement("button");button.type="button";button.className="act"+(abilityMode?" active":"");
+    button.disabled=used;button.textContent=used?definition.name+" · Spent":(abilityMode?"Cancel "+definition.name:"Use "+definition.name);
+    button.setAttribute("aria-pressed",String(abilityMode));
+    button.addEventListener("click",()=>{abilityMode=!abilityMode;targets=R.legalMovesFrom(current(),selected);render();});
+    panel.appendChild(button);
+    const note=document.createElement("small");note.textContent=used?"This ability has already been used.":definition.rule;
+    panel.appendChild(note);
+  }
   function render() {
     document.body.dataset.fx=settings.fxLevel;
     const state = current(), result = gameResult(state), board = $("board");
@@ -444,7 +462,8 @@
       if (premoveTargets.some(m=>m.to===index) || (premove&&premove.to===index)) cls += " pre-target";
       if (lastMove && (index===lastMove.from || index===lastMove.to)) cls += " last";
       if (index===checkedKing) cls += " chk"+(result.over&&result.text.includes("Checkmate")?" toppled":"");
-      if (targets.some(m=>m.to===index)) cls += piece || targets.some(m=>m.to===index&&m.enPassant) ? " cap" : " mv";
+      const visibleTargets=abilityMode?targets.filter(m=>m.ability):targets.filter(m=>!m.ability);
+      if (visibleTargets.some(m=>m.to===index)) cls += abilityMode ? " ability-target" : (piece || visibleTargets.some(m=>m.to===index&&m.enPassant) ? " cap" : " mv");
       square.className = cls; square.dataset.square = String(index);
       square.setAttribute("aria-label",R.squareName(index)+(piece?", "+(piece[0]==="w"?"white ":"black ")+NAMES[piece[1]]:", empty"));
       if (piece) {
@@ -483,22 +502,32 @@
     $("capB").textContent=moves.filter(m=>m.captured&&m.by==="b").map(m=>GLYPHS[m.captured[1]]).join(" ");
     const list=$("moves"); list.innerHTML="";
     if (!moves.length) { const li=document.createElement("li"); li.className="empty"; li.textContent="No moves yet. White starts."; list.appendChild(li); }
-    for (let i=0;i<moves.length;i+=2) {
-      const li=document.createElement("li"), num=document.createElement("i"), white=document.createElement("span"), black=document.createElement("span");
-      num.textContent=(Math.floor(i/2)+1)+"."; white.textContent=moves[i].san; black.textContent=moves[i+1]?moves[i+1].san:"";
-      li.append(num,white,black); list.appendChild(li);
+    const moveRows=[];
+    for(const entry of moves){
+      const side=entry.by;
+      let row=moveRows[moveRows.length-1];
+      if(entry.momentumEnd&&row){row[side]=(row[side]||"")+" "+entry.san;continue;}
+      if(side==="w"||!row||row.black) {row={white:"",black:""};moveRows.push(row);}
+      row[side]=entry.san;
+    }
+    for(let i=0;i<moveRows.length;i++){
+      const li=document.createElement("li"),num=document.createElement("i"),white=document.createElement("span"),black=document.createElement("span");
+      num.textContent=(i+1)+".";white.textContent=moveRows[i].white;black.textContent=moveRows[i].black;
+      li.append(num,white,black);list.appendChild(li);
     }
     list.scrollTop=list.scrollHeight; $("undo").disabled=!moves.length||thinking;
     renderClocks();
     renderPowerDraft();
+    renderPowerActions();
   }
   function undo() {
     if (!moves.length || thinking) return;
     gameId++;
     let popped=moves.pop(); states.pop(); let restore=popped.clockBefore;
+    if(popped.momentumEnd&&moves.length&&moves[moves.length-1].momentumStart){popped=moves.pop();states.pop();restore=popped.clockBefore;}
     if (settings.mode==="cpu" && moves.length && current().turn!==settings.side) { popped=moves.pop(); states.pop(); restore=popped.clockBefore; }
     if (restore) clock=cloneClock(restore);
-    selected=null; targets=[]; pendingPromotion=null; premove=null; premoveSelection=null; premoveTargets=[]; lastMove=moves.length?moves[moves.length-1].move:null;
+    selected=null; targets=[]; pendingPromotion=null; abilityMode=false; premove=null; premoveSelection=null; premoveTargets=[]; lastMove=moves.length?moves[moves.length-1].move:null;
     render(); requestComputerMove();
   }
   function bindSettings() {

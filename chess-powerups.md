@@ -2,7 +2,11 @@
 
 Before the match starts, each player chooses power-ups for some of their pieces. Power-ups are free: there is no budget and no cost. Then the game plays as normal chess, with those pieces breaking the usual rules in a specific, limited way.
 
-This is a design document for a prototype. Nothing here is built yet.
+This document is the design reference for the prototype. The passive set and Phase/Vault are already implemented. Active abilities are being added in tested batches; see the implementation status below.
+
+## Implementation status
+
+Implemented in the current game: all 15 passive powers, Phase, Vault, all 10 active abilities, Momentum, and all three capture-triggered powers. Grace passives are not yet implemented. Lancer remains intentionally excluded because the design notes flag it as potentially dominant. Do not treat a catalog entry as complete until its effect and regression tests are present.
 
 ## 1. Goals and non-goals
 

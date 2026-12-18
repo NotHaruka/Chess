@@ -139,7 +139,7 @@ console.log("Initial passive power movement regressions passed.");
 // Passive power-up regression coverage: capture protection, Long Bow, and king attacks.
 const powerCatalog=chess.POWER_CATALOG;
 assert.ok(powerCatalog && Object.values(powerCatalog).filter(power=>power.kind==="passive").length===15,"The catalog exposes all 15 passive powers");
-assert.equal(Object.keys(powerCatalog).length,17,"The catalog also exposes Phase and Vault modifiers");
+assert.equal(Object.keys(powerCatalog).length,31,"The catalog exposes passive, modifier, and first active powers");
 const phalanx=chess.fromFEN("7k/8/8/2p5/3PP3/8/8/4K3 b - - 0 1");
 phalanx.powers[35]="phalanx";
 assert.ok(!chess.legalMovesFrom(phalanx,26).some(m=>m.to===35),"Phalanx is protected by an adjacent friendly pawn");
@@ -216,3 +216,183 @@ vaultAttack.powers[56]="vault";
 assert.equal(chess.isAttacked(vaultAttack.board,0,"w",vaultAttack.powers,vaultAttack.powerUsed),true,
   "Vault attacks through one enemy blocker");
 console.log("Phase and Vault king-safety regression checks passed.");
+
+
+// Active ability regression checks: abilities are one-use, full-turn actions.
+const swapState=chess.fromFEN("4k3/8/8/8/8/8/8/RN2K3 w - - 0 1");
+swapState.powers[57]="swap";
+const swapMove=chess.legalMovesFrom(swapState,57).find(m=>m.ability==="swap"&&m.to===56);
+assert.ok(swapMove,"Swap can target a friendly non-king piece");
+const afterSwap=chess.makeMove(swapState,swapMove);
+assert.equal(afterSwap.board[56],"wN","Swap moves the knight onto the ally's square");
+assert.equal(afterSwap.board[57],"wR","Swap moves the ally onto the knight's former square");
+assert.equal(afterSwap.powers[56],"swap","Swap power follows its knight");
+assert.equal(afterSwap.powerUsed[56],true,"Swap is marked spent");
+assert.equal(afterSwap.turn,"b","Swap consumes the full turn");
+assert.ok(!chess.legalMovesFrom(afterSwap,56).some(m=>m.ability==="swap"),"A spent Swap cannot be used again");
+
+const escapeState=chess.fromFEN("4k3/8/8/8/8/8/8/4K3 w - - 0 1");
+escapeState.powers[60]="escape-hatch";
+const escapeMove=chess.legalMovesFrom(escapeState,60).find(m=>m.ability==="escape-hatch"&&m.to===43);
+assert.ok(escapeMove,"Escape Hatch generates a knight-shaped king move");
+const afterEscape=chess.makeMove(escapeState,escapeMove);
+assert.equal(afterEscape.board[43],"wK","Escape Hatch moves the king");
+assert.equal(afterEscape.powerUsed[43],true,"Escape Hatch is marked spent");
+
+const retreatState=chess.fromFEN("4k3/8/8/8/8/8/8/1N2K3 w - - 0 1");
+retreatState.powers[57]="retreat";
+retreatState.origins[42]=57;
+retreatState.board[42]="wN";retreatState.board[57]=null;retreatState.powers[42]="retreat";retreatState.powers[57]=null;
+const retreatMove=chess.legalMovesFrom(retreatState,42).find(m=>m.ability==="retreat"&&m.to===57);
+assert.ok(retreatMove,"Retreat returns a moved piece to its tracked original square");
+const afterRetreat=chess.makeMove(retreatState,retreatMove);
+assert.equal(afterRetreat.board[57],"wN","Retreat places the piece on its starting square");
+assert.equal(afterRetreat.powerUsed[57],true,"Retreat is marked spent");
+
+const teleportState=chess.fromFEN("4k3/8/8/8/8/8/8/2B1K3 w - - 0 1");
+teleportState.powers[58]="teleport";
+const teleportMove=chess.legalMovesFrom(teleportState,58).find(m=>m.ability==="teleport"&&m.to===35);
+assert.ok(teleportMove,"Teleport can target an empty square on the player's own half");
+const afterTeleport=chess.makeMove(teleportState,teleportMove);
+assert.equal(afterTeleport.board[35],"wB","Teleport relocates the bishop");
+assert.equal(afterTeleport.powerUsed[35],true,"Teleport is marked spent");
+
+const disarmState=chess.fromFEN("4k3/8/8/8/8/b7/8/1N2K3 w - - 0 1");
+disarmState.powers[40]="sidewinder";disarmState.powers[57]="disarm";
+const disarmMove=chess.legalMovesFrom(disarmState,57).find(m=>m.ability==="disarm"&&m.to===40);
+assert.ok(disarmMove,"Disarm targets an enemy piece a knight's move away");
+const afterDisarm=chess.makeMove(disarmState,disarmMove);
+assert.equal(afterDisarm.board[40],"bB","Disarm does not capture its target");
+assert.equal(afterDisarm.powers[40],null,"Disarm permanently removes the target's power");
+assert.equal(afterDisarm.powerUsed[57],true,"Disarm is marked spent");
+assert.equal(afterDisarm.turn,"b","Disarm consumes the full turn");
+
+console.log("Active ability regressions passed: Swap, Escape Hatch, Retreat, Teleport, and Disarm.");
+
+
+// Remaining active ability regression checks.
+const bulwarkState=chess.fromFEN("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+bulwarkState.powers[56]="bulwark";
+const bulwarkMove=chess.legalMovesFrom(bulwarkState,56).find(m=>m.ability==="bulwark");
+assert.ok(bulwarkMove,"Bulwark can be activated without moving the rook");
+const afterBulwark=chess.makeMove(bulwarkState,bulwarkMove);
+assert.equal(afterBulwark.shieldTurns[56],3,"Bulwark starts with three enemy turns of protection");
+assert.equal(afterBulwark.powerUsed[56],true,"Bulwark is marked spent");
+assert.equal(chess.canBeCaptured(afterBulwark,56,"bN"),false,"Bulwark prevents captures while active");
+
+const freezeState=chess.fromFEN("4k3/8/8/8/8/8/3n4/2B1K3 w - - 0 1");
+freezeState.powers[58]="freeze";
+const freezeMove=chess.legalMovesFrom(freezeState,58).find(m=>m.ability==="freeze"&&m.to===51);
+assert.ok(freezeMove,"Freeze targets an adjacent enemy piece");
+const afterFreeze=chess.makeMove(freezeState,freezeMove);
+assert.equal(afterFreeze.frozen[51],true,"Freeze disables the target for its next turn");
+assert.deepEqual(chess.legalMovesFrom(afterFreeze,51),[],"Frozen piece has no legal moves");
+const blackReply=chess.legalMoves(afterFreeze).find(m=>m.from===4);
+assert.ok(blackReply,"The frozen side may still move another piece");
+const afterFrozenTurn=chess.makeMove(afterFreeze,blackReply);
+assert.equal(afterFrozenTurn.frozen[51],false,"Freeze expires after the owner's next turn");
+
+const reinforceState=chess.fromFEN("4k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+reinforceState.powers[56]="reinforce";reinforceState.capturedPieces.w=["P"];
+const reinforceMove=chess.legalMovesFrom(reinforceState,56).find(m=>m.ability==="reinforce"&&m.to===48);
+assert.ok(reinforceMove,"Reinforce targets an empty square on the second rank");
+const afterReinforce=chess.makeMove(reinforceState,reinforceMove);
+assert.equal(afterReinforce.board[48],"wP","Reinforce creates a friendly pawn");
+assert.deepEqual(afterReinforce.capturedPieces.w,[],"Reinforce consumes the captured pawn reserve");
+assert.equal(afterReinforce.board[56],"wR","Reinforce leaves its rook in place");
+
+const rallyState=chess.fromFEN("4k3/8/8/8/8/P7/1P6/R3K3 w - - 0 1");
+rallyState.powers[56]="rally";
+const rallyMove=chess.legalMovesFrom(rallyState,56).find(m=>m.ability==="rally");
+assert.ok(rallyMove,"Rally is available on its rook");
+const afterRally=chess.makeMove(rallyState,rallyMove);
+assert.equal(afterRally.board[32],"wP","Rally advances a pawn with a clear square ahead");
+assert.equal(afterRally.board[41],"wP","Rally also advances a pawn from the second rank");
+assert.equal(afterRally.board[56],"wR","Rally leaves the activating rook in place");
+
+const resurrectState=chess.fromFEN("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
+resurrectState.powers[59]="resurrect";resurrectState.capturedPieces.w=["N","P","R"];
+const resurrectMove=chess.legalMovesFrom(resurrectState,59).find(m=>m.ability==="resurrect"&&m.to===56);
+assert.ok(resurrectMove,"Resurrect targets an empty square on the back rank");
+const afterResurrect=chess.makeMove(resurrectState,resurrectMove);
+assert.equal(afterResurrect.board[56],"wR","Resurrect returns the most recently captured non-pawn piece");
+assert.deepEqual(afterResurrect.capturedPieces.w,["N","P"],"Resurrect removes the revived piece from the captured reserve");
+
+console.log("Remaining active ability regressions passed: Bulwark, Freeze, Reinforce, Rally, and Resurrect.");
+
+
+// Capture-triggered power regression checks.
+const trapState=chess.fromFEN("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1");
+trapState.powers[32]="booby-trap";
+const trapCapture=chess.legalMovesFrom(trapState,56).find(m=>m.to===32);
+assert.ok(trapCapture,"A non-king piece may capture a trapped piece");
+const afterTrap=chess.makeMove(trapState,trapCapture);
+assert.equal(afterTrap.board[32],null,"Booby Trap removes the capturing piece after capture");
+assert.ok(!afterTrap.board.includes("wR"),"The capturing rook is removed from the board");
+assert.deepEqual(afterTrap.capturedPieces.w,["P"],"The trapped pawn is recorded as captured");
+assert.deepEqual(afterTrap.capturedPieces.b,["R"],"The trap records the capturing rook as captured");
+const kingTrap=chess.fromFEN("4k3/8/8/8/8/8/3p4/4K3 w - - 0 1");
+kingTrap.powers[51]="booby-trap";
+assert.ok(!chess.legalMovesFrom(kingTrap,60).some(m=>m.to===51),"A king cannot capture a Booby Trap piece");
+
+const retaliateState=chess.fromFEN("4k3/8/8/8/r7/8/8/R3K3 w - - 0 1");
+retaliateState.powers[32]="retaliate";
+const retaliateCapture=chess.legalMovesFrom(retaliateState,56).find(m=>m.to===32);
+assert.ok(retaliateCapture,"Retaliate piece can be captured normally");
+const afterRetaliate=chess.makeMove(retaliateState,retaliateCapture);
+assert.equal(afterRetaliate.frozen[32],true,"Retaliate freezes the capturing piece");
+const blackRetaliateReply=chess.legalMoves(afterRetaliate).find(m=>m.from===4);
+assert.ok(blackRetaliateReply,"The opponent can make its reply");
+const afterRetaliateReply=chess.makeMove(afterRetaliate,blackRetaliateReply);
+assert.deepEqual(chess.legalMovesFrom(afterRetaliateReply,32),[],"The capturing piece cannot move on its owner's next turn");
+assert.equal(afterRetaliateReply.frozen[32],true,"Retaliate remains active until that turn is completed");
+
+const phoenixState=chess.fromFEN("4k3/8/8/8/p7/8/8/R3K3 w - - 0 1");
+phoenixState.powers[32]="phoenix";phoenixState.origins[32]=8;
+const phoenixCapture=chess.legalMovesFrom(phoenixState,56).find(m=>m.to===32);
+assert.ok(phoenixCapture,"Phoenix piece can be captured");
+const afterPhoenix=chess.makeMove(phoenixState,phoenixCapture);
+assert.equal(afterPhoenix.board[8],"bP","Phoenix returns the pawn to its starting square");
+assert.equal(afterPhoenix.powers[8],"phoenix","Phoenix power remains attached after returning");
+assert.equal(afterPhoenix.powerUsed[8],true,"Phoenix cannot trigger a second time");
+assert.equal(afterPhoenix.board[32],"wR","The capturing piece still completes its move");
+assert.deepEqual(afterPhoenix.capturedPieces.w,[],"A returning Phoenix is not added to captured material");
+
+console.log("Capture-triggered regressions passed: Booby Trap, Retaliate, and Phoenix.");
+
+
+// Momentum is one compound turn: capture first, then a non-capturing continuation.
+const momentumState=chess.fromFEN("4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1");
+momentumState.powers[42]="momentum";
+const momentumCapture=chess.legalMovesFrom(momentumState,42).find(m=>m.to===27);
+assert.ok(momentumCapture,"Momentum knight can make its initial capture");
+const afterMomentumCapture=chess.makeMove(momentumState,momentumCapture);
+assert.equal(afterMomentumCapture.turn,"w","Momentum keeps the same player to move");
+assert.deepEqual(afterMomentumCapture.momentumPending,{from:27,color:"w"},"Momentum records the knight that must continue");
+assert.equal(afterMomentumCapture.powerUsed[27],true,"Momentum is spent on the initial capture");
+const momentumFollowups=chess.legalMovesFrom(afterMomentumCapture,27);
+assert.ok(momentumFollowups.length>0,"Momentum offers a second move");
+assert.ok(momentumFollowups.every(m=>!afterMomentumCapture.board[m.to]),"Momentum follow-up cannot capture");
+const momentumSecond=momentumFollowups[0];
+const afterMomentumSecond=chess.makeMove(afterMomentumCapture,momentumSecond);
+assert.equal(afterMomentumSecond.turn,"b","The turn passes after the second move");
+assert.equal(afterMomentumSecond.momentumPending,null,"Momentum continuation clears after use");
+assert.equal(afterMomentumSecond.powerUsed[momentumSecond.to],true,"Momentum remains spent after the knight moves again");
+
+console.log("Momentum compound-move regressions passed.");
+
+
+// Active abilities still update orthodox turn and castling bookkeeping.
+const blackBulwark=chess.fromFEN("4k3/8/8/8/8/8/8/r3K3 b - - 0 7");
+blackBulwark.powers[56]="bulwark";
+const blackBulwarkMove=chess.legalMovesFrom(blackBulwark,56).find(m=>m.ability==="bulwark");
+assert.ok(blackBulwarkMove,"Black can use Bulwark");
+assert.equal(chess.makeMove(blackBulwark,blackBulwarkMove).fullmove,8,"A black active ability completes the full move number");
+
+const swapCastleRights=chess.fromFEN("r3k2r/8/8/8/8/8/8/RN2K2R w KQkq - 0 1");
+swapCastleRights.powers[57]="swap";
+const swapRook=chess.legalMovesFrom(swapCastleRights,57).find(m=>m.ability==="swap"&&m.to===56);
+assert.ok(swapRook,"Swap can exchange with a rook on its original corner");
+assert.equal(chess.makeMove(swapCastleRights,swapRook).castling.wQ,false,"Swapping the original queenside rook revokes that castling right");
+
+console.log("Active ability turn and castling bookkeeping regressions passed.");
