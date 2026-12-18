@@ -177,10 +177,19 @@
     if (finished.over && finished.text.includes("wins") && (settings.mode==="two" || winnerColor===settings.side)) spawnBoardEffect(null,"win");
     if (!tryPremove()) requestComputerMove();
   }
-  function playSound(event) {
-    if (settings.volume <= 0) return;
+  function unlockAudio() {
     try {
-      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioContext) {
+        const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioContext=new AudioContextClass();
+      }
+      if (audioContext.state==="suspended") audioContext.resume();
+    } catch (_) {}
+  }
+  function playSound(event) {
+    if (settings.volume <= 0 || !audioContext) return;
+    try {
       if (audioContext.state === "suspended") audioContext.resume();
       const patterns = {
         move:[[260,0,.06,"sine"]],
@@ -432,6 +441,8 @@
     testWorker.onerror = () => { $("test-result").textContent="Could not run move-generator self-test."; testWorker.terminate(); };
     testWorker.postMessage({type:"selftest",id:testId});
   }
+  document.addEventListener("pointerdown",unlockAudio,{once:true});
+  document.addEventListener("keydown",unlockAudio,{once:true});
   applySettings(); bindSettings(); resetGame();
   if (clockInterval) clearInterval(clockInterval);
   clockInterval=setInterval(tickClocks,100);
